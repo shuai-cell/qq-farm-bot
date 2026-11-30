@@ -75,6 +75,10 @@ function activityErrorResponse(error: any): { code: string; message: string } {
     const protocolCode = String(error?.code || rawMessage.match(/\bcode=(\d+)\b/)?.[1] || '');
     const friendlyMessage = ACTIVITY_ERROR_MESSAGES[protocolCode];
     if (friendlyMessage) return { code: protocolCode, message: friendlyMessage };
+    // 本地活动服务只抛经过整理的业务文案，不把可恢复校验错误折叠成通用失败。
+    if (/^SWEET_POTATO_(INVALID|INVALID_INPUT|INACTIVE|RESPONSE_INVALID)$/.test(protocolCode))
+        return { code: protocolCode, message: rawMessage };
+    if (protocolCode === '1034177') return { code: protocolCode, message: '今日红薯种子已经领取，请刷新活动状态' };
 
     if (rawMessage.includes('当前没有可领取的游记奖励')) return { code: 'NO_PASS_REWARD', message: '当前没有可领取的游记奖励，请完成新的游记等级后再试' };
     if (rawMessage.includes('指定节令当前不可领取')) return { code: 'SOLAR_TERM_UNAVAILABLE', message: '当前节令奖励暂不可领取，请在开放后再试' };

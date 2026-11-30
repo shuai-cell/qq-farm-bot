@@ -1,0 +1,20 @@
+{
+  "activityId": "2026111707",
+  "mainActivityId": "2026111708",
+  "secondaryActivityId": "2026111709",
+  "name": "以薯换福",
+  "capturedFrom": "session-1795660033338",
+  "materials": [
+    { "key": "seed", "name": "红薯种子", "cropSeedId": "20307", "image": "/activity-assets/sweet-potato/seed.svg" },
+    { "key": "fruit", "name": "红薯", "plantId": "1020307", "cropSeedId": "20307", "fruitId": "40307", "image": "/activity-assets/sweet-potato/potato.svg" },
+    { "key": "golden-fruit", "name": "黄金红薯", "image": "/activity-assets/sweet-potato/golden-potato.svg", "note": "UI展示素材；此会话未检出对应黄金作物ID" },
+    { "key": "honey", "name": "蜜薯", "itemId": "1032", "image": "/activity-assets/sweet-potato/honey.svg" }
+  ],
+  "rules": [
+    "每日首次进入活动弹出今日售价并可领取红薯种子。",
+    "红薯种子种入普通农田，成熟后收获红薯并额外收获蜜薯。",
+    "蜜薯可售予本人小铺；也可通过好友分享的红薯铺卡片到好友铺售卖，好友售出占用其每日接收额度并获福气币分红。",
+    "每日首次成功分享本人小铺至 QQ/微信好友或群聊会触发分享暴击，提升蜜薯价格；每日 0 点清零。",
+    "每日 24:00 系统按本人当日最终收购价售出持有的全部蜜薯，福气币入账，蜜薯清零。"
+  ]
+}

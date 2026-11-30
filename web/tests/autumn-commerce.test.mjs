@@ -24,6 +24,19 @@ test('new activity directory bindings survive normalization as independent pages
   assert.deepEqual(value.activities.map(a => a.gameplayKey), ['wish', 'happy'])
   assert.deepEqual(value.activities.map(a => a.detailTarget), ['wish', 'happy'])
 })
+test('以薯换福 directory entry retains the gameplay binding and opens as adapted', async (t) => {
+  const { value } = store(t, 'activity-center', {
+    get: async () => ({ data: { ok: true, data: { activities: [{
+      id: '2026111707', activityIds: ['2026111707', '2026111708', '2026111709'],
+      name: '以薯换福', gameplayKey: 'sweet-potato', gameplayTargets: ['sweet-potato'], detailTarget: 'sweet-potato',
+      startTime: 1795572000000, endTime: 1796831999000,
+    }] } } }),
+  })
+  await value.refresh('a')
+  assert.equal(value.activities[0].gameplayKey, 'sweet-potato')
+  assert.equal(value.activities[0].detailTarget, 'sweet-potato')
+  assert.deepEqual(value.activities[0].gameplayTargets, ['sweet-potato'])
+})
 test('switching mall tabs or accounts clears stale catalog and ignores delayed replies', async (t) => {
   const requests = []
   const { value, select } = store(t, 'commerce', { get: (_url, options) => new Promise(resolve => requests.push({ options, resolve })) })

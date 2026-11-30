@@ -5,7 +5,7 @@ const crypto = require('node:crypto');
 const { getRuntimePaths } = require('../config/runtime-paths');
 const FILE = () => path.resolve(String(process.env.FARM_PROTOCOL_CAPTURE_SETTINGS_FILE || path.join(getRuntimePaths().runtimeDir, 'protocol-capture-settings.json')));
 const DEFAULTS = {
-    helperSessionDirectory: 'D:\\0lishuai\\download\\protocol-captures\\session-1795624137192',
+    helperSessionDirectory: '',
     retentionDays: 14,
     maxBytes: 1024 * 1024 * 1024,
     resourceServer: '',
@@ -17,7 +17,8 @@ let cachedMtime = -1;
 let lastRefreshAt = 0;
 const REFRESH_INTERVAL_MS = 1000;
 function normalize(input: any) {
-    const helperSessionDirectory = path.resolve(String(input?.helperSessionDirectory || DEFAULTS.helperSessionDirectory).trim());
+    const rawDir = String(input?.helperSessionDirectory ?? DEFAULTS.helperSessionDirectory).trim();
+    const helperSessionDirectory = rawDir ? path.resolve(rawDir) : '';
     const retentionInput = Number(input?.retentionDays);
     const byteInput = Number(input?.maxBytes);
     const resourceServer = String(input?.resourceServer || '').trim();
@@ -49,7 +50,8 @@ function saveSettings(input: any) {
 }
 function helperStorageRoot() { return path.join(getRuntimePaths().runtimeDir, 'protocol-captures'); }
 function helperStorageDirectory(sessionDirectory?: string) {
-    const session = path.resolve(String(sessionDirectory || getSettings().helperSessionDirectory));
+    const raw = String(sessionDirectory ?? getSettings().helperSessionDirectory ?? '').trim();
+    const session = raw ? path.resolve(raw) : 'unconfigured-session';
     const key = crypto.createHash('sha256').update(session.toLowerCase()).digest('hex').slice(0, 16);
     return path.join(helperStorageRoot(), key);
 }

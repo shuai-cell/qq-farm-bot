@@ -209,6 +209,7 @@ async function runDailyRoutines(force: boolean = false): Promise<void> {
 
 function stopDailyRoutineTimer(): void {
     workerScheduler.clear('daily_routine_interval');
+    workerScheduler.clear('sweet_potato_seed_claim_interval');
 }
 
 function startDailyRoutineTimer(runImmediately: boolean = true): void {
@@ -216,6 +217,17 @@ function startDailyRoutineTimer(runImmediately: boolean = true): void {
     lastDailyRunDate = getSystemDateKey();
     // 登录时检查日常任务，邮箱仍遵守配置的领取时间。
     if (runImmediately) runExclusiveAutomationTask('daily_routines', () => runDailyRoutines(true)).catch(() => null);
+    workerScheduler.setIntervalTask('sweet_potato_seed_claim_interval', 30 * 1000, async () => {
+        if (!loginReady) return;
+        const clock = require('../utils/utils').getSystemClockMinutes();
+        if (clock < 1 || clock > 5) return;
+        try {
+            const result = await require('../services/activity-center').claimSweetPotatoSeedInDailyWindow();
+            if (result?.attempted) log('活动', '以薯换福每日红薯种子已自动领取', { module: 'activity', event: 'sweet_potato_seed_claim', result: 'ok' });
+        } catch (error: any) {
+            logWarn('活动', `以薯换福每日红薯种子领取失败：${String(error?.message || error)}`, { module: 'activity', event: 'sweet_potato_seed_claim', result: 'error' });
+        }
+    }, { preventOverlap: true });
     workerScheduler.setIntervalTask('daily_routine_interval', 30 * 1000, () => {
         if (!loginReady) return;
         const today = getSystemDateKey();
@@ -1106,6 +1118,21 @@ async function handleApiCall(msg: any): Promise<void> {
                     break;
                 case 'getActivityDirectorySnapshot':
                     result = await require('../services/activity-center').getActivityDirectorySnapshot();
+                    break;
+                case 'getSweetPotatoActivity':
+                    result = await require('../services/activity-center').getSweetPotatoActivity();
+                    break;
+                case 'claimSweetPotatoSeed':
+                    result = await require('../services/activity-center').claimSweetPotatoSeed();
+                    break;
+                case 'getSweetPotatoShop':
+                case 'getSweetPotatoCatalog':
+                case 'getSweetPotatoRecords':
+                case 'shareSweetPotatoShop':
+                case 'sellSweetPotato':
+                case 'exchangeSweetPotato':
+                case 'claimSweetPotatoCommission':
+                    result = await require('../services/activity-center')[method](...args);
                     break;
                 case 'getActivityCenterSnapshot':
                     result = await require('../services/activity-center').getActivityCenterSnapshot();

@@ -275,6 +275,16 @@ async function loadProto(): Promise<void> {
     types.GetGroupRequest = root.lookupType('gamepb.activitypb.GetGroupRequest');
     types.GetGroupReply = root.lookupType('gamepb.activitypb.GetGroupReply');
     types.QueryActivityRequest = root.lookupType('gamepb.activitypb.QueryActivityRequest');
+    types.YshfClaimSeedRequest = root.lookupType('gamepb.activitypb.YshfClaimSeedRequest');
+    types.YshfShopQueryReply = root.lookupType('gamepb.activitypb.YshfShopQueryReply');
+    types.YshfShopQueryRequest = root.lookupType('gamepb.activitypb.YshfShopQueryRequest');
+    types.YshfSellRequest = root.lookupType('gamepb.activitypb.YshfSellRequest');
+    types.YshfRecordRequest = root.lookupType('gamepb.activitypb.YshfRecordRequest');
+    types.YshfExchangeRequest = root.lookupType('gamepb.activitypb.YshfExchangeRequest');
+    types.YshfCatalogRequest = root.lookupType('gamepb.activitypb.YshfCatalogRequest');
+    types.YshfShareRequest = root.lookupType('gamepb.activitypb.YshfShareRequest');
+    types.YshfClaimCommissionRequest = root.lookupType('gamepb.activitypb.YshfClaimCommissionRequest');
+    types.YshfState = root.lookupType('gamepb.activitypb.YshfState');
     types.ExchangeShopOperateParams = root.lookupType('gamepb.activitypb.ExchangeShopOperateParams');
     types.ExchangeShopRequest = root.lookupType('gamepb.activitypb.ExchangeShopRequest');
     types.WeatherResearchOperateParams = root.lookupType('gamepb.activitypb.WeatherResearchOperateParams');

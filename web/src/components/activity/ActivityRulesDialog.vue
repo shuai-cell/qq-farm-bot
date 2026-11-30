@@ -59,22 +59,39 @@ function handleShowChange(show: boolean) {
 
 <style scoped>
 .activity-rules-dialog {
-  width: min(520px, calc(100vw - 32px));
+  width: min(540px, calc(100vw - 32px));
+  border-radius: 16px;
+}
+
+.activity-rules-dialog :deep(.n-card-header) {
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.activity-rules-dialog :deep(.n-card-header__main) {
+  color: var(--ui-ink);
+  font-size: 16px;
+  font-weight: var(--fw-700);
+  letter-spacing: 0.01em;
+}
+
+.activity-rules-dialog :deep(.n-card__content) {
+  padding: 16px 20px 20px;
 }
 
 .activity-rules-paper {
-  max-height: min(68vh, 560px);
+  max-height: min(70vh, 580px);
   overflow-y: auto;
 }
 
 .activity-rules-copy {
   color: var(--ui-ink, var(--n-text-color));
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: 13.5px;
+  line-height: 1.75;
 }
 
 .activity-rules-copy p {
-  margin: 0 0 12px;
+  margin: 0 0 10px;
   white-space: pre-line;
 }
 

@@ -8,16 +8,17 @@ import { stellarGameplay } from './stellar'
 import { weatherGameplay } from './weather'
 
 const gameplayModules: Record<ActivityGameplayKey, ActivityGameplayModule> = {
-  muge: { key: 'muge', defaultTab: 'muge', tabs: ['muge'] },
-  pet: petGameplay,
-  wish: { key: 'wish', defaultTab: 'wish', tabs: ['wish'] },
-  milk: { key: 'milk', defaultTab: 'milk', tabs: ['milk'] },
-  happy: { key: 'happy', defaultTab: 'happy', tabs: ['happy'] },
-  stellar: stellarGameplay,
-  qixi: qixiGameplay,
-  qingmei: qingMeiGameplay,
-  charity: charityGameplay,
-  weather: weatherGameplay,
+  'muge': { key: 'muge', defaultTab: 'muge', tabs: ['muge'] },
+  'sweet-potato': { key: 'sweet-potato', defaultTab: 'sweet-potato', tabs: ['sweet-potato'] },
+  'pet': petGameplay,
+  'wish': { key: 'wish', defaultTab: 'wish', tabs: ['wish'] },
+  'milk': { key: 'milk', defaultTab: 'milk', tabs: ['milk'] },
+  'happy': { key: 'happy', defaultTab: 'happy', tabs: ['happy'] },
+  'stellar': stellarGameplay,
+  'qixi': qixiGameplay,
+  'qingmei': qingMeiGameplay,
+  'charity': charityGameplay,
+  'weather': weatherGameplay,
 }
 
 function inferGameplayKey(activity: ActivityDirectoryItemDto): ActivityGameplayKey | null {

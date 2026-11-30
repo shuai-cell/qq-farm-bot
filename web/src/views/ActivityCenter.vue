@@ -20,6 +20,7 @@ import PetDiaryPage from './activity-center/PetDiaryPage.vue'
 import QingMeiActivityPage from './activity-center/QingMeiActivityPage.vue'
 import QixiActivityPage from './activity-center/QixiActivityPage.vue'
 import StellarActivityPage from './activity-center/StellarActivityPage.vue'
+import SweetPotatoPage from './activity-center/SweetPotatoPage.vue'
 import WeatherActivityPage from './activity-center/WeatherActivityPage.vue'
 
 const props = withDefaults(defineProps<{ space?: 'farm' | 'ranch' }>(), { space: 'farm' })
@@ -126,6 +127,7 @@ onUnmounted(() => {
     @open="openActivity"
   />
   <MugePage v-else-if="selectedActivity === 'muge'" @back="goBack" />
+  <SweetPotatoPage v-else-if="selectedActivity === 'sweet-potato'" @back="goBack" />
   <MilkTeaPage v-else-if="selectedActivity === 'milk'" @back="goBack" />
   <ShareRewardActivity v-else-if="selectedActivity === 'happy'" :activity-id="selectedInstanceId" @back="goBack" />
   <AutumnActivityPage
@@ -158,260 +160,6 @@ onUnmounted(() => {
 </template>
 
 <style>
-.activity-picker {
-  position: relative;
-  width: 100%;
-  min-height: calc(100dvh - 72px);
-  overflow: auto;
-  padding: 24px;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-card);
-  color: var(--ui-ink);
-  background: rgba(255, 255, 255, 0.58);
-  box-shadow: var(--ui-shadow-sm);
-}
-
-.picker-back {
-  position: absolute;
-  top: 22px;
-  left: 24px;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--ui-border);
-  border-radius: 10px;
-  color: var(--ui-primary);
-  background: var(--ui-surface);
-  line-height: 0;
-  cursor: pointer;
-}
-
-.picker-back svg {
-  width: 18px;
-  height: 18px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.picker-heading {
-  width: 100%;
-  margin: 54px 0 18px;
-}
-
-.picker-heading span {
-  color: var(--ui-primary);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.picker-heading h1 {
-  margin: 3px 0 0;
-  color: var(--ui-ink);
-  font-size: 27px;
-  letter-spacing: 0;
-}
-
-.picker-list {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin: 0;
-}
-
-.picker-state {
-  width: 100%;
-  min-height: 300px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 0 auto;
-  padding: 30px;
-  color: var(--ui-muted);
-  text-align: center;
-}
-
-.picker-state > div {
-  font-size: 38px;
-}
-
-.picker-state strong {
-  color: var(--ui-ink);
-  font-size: 18px;
-}
-
-.picker-state span {
-  max-width: 420px;
-  color: var(--ui-muted);
-  font-size: 12px;
-}
-
-.picker-state button {
-  min-height: 36px;
-  margin-top: 8px;
-  padding: 0 15px;
-  border: 1px solid var(--ui-border);
-  border-radius: 6px;
-  color: var(--ui-primary);
-  background: var(--ui-surface);
-  font-weight: var(--fw-700);
-  cursor: pointer;
-}
-
-.picker-state button:disabled {
-  opacity: 0.55;
-  cursor: wait;
-}
-
-.picker-state .picker-spinner {
-  width: 42px;
-  height: 42px;
-  font-size: 0;
-}
-
-.empty-activities > div {
-  color: var(--ui-muted);
-}
-
-.activity-entry {
-  position: relative;
-  min-height: 168px;
-  display: flex;
-  overflow: hidden;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 0;
-  padding: 16px;
-  border: 1px solid var(--ui-border);
-  border-radius: 8px;
-  color: var(--ui-ink);
-  text-align: left;
-  background: var(--ui-surface);
-  box-shadow: var(--ui-shadow-sm);
-  cursor: pointer;
-  appearance: none;
-}
-
-.activity-entry--supported:hover {
-  border-color: rgba(67, 141, 99, 0.3);
-  box-shadow: var(--ui-shadow-md);
-  transform: translateY(-1px);
-}
-
-.activity-entry--upcoming {
-  border-color: rgba(186, 125, 27, 0.3);
-}
-
-.activity-entry--ended {
-  border-color: rgba(89, 102, 97, 0.18);
-  background: color-mix(in srgb, var(--ui-surface-soft) 70%, transparent);
-}
-
-.activity-entry:disabled {
-  cursor: default;
-  opacity: 1;
-}
-
-.activity-entry__topline,
-.activity-entry__footer {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.activity-entry__topline {
-  margin-bottom: 17px;
-}
-
-.activity-entry__icon {
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 7px;
-  color: var(--ui-primary);
-  background: var(--ui-primary-soft);
-}
-
-.activity-entry__icon > span {
-  font-size: 16px;
-}
-
-.activity-entry__status {
-  padding: 3px 8px;
-  border: 1px solid rgba(67, 141, 99, 0.18);
-  border-radius: 999px;
-  color: var(--ui-primary);
-  background: var(--ui-primary-soft);
-  font-size: 10px;
-  font-weight: var(--fw-700);
-}
-
-.activity-entry--upcoming .activity-entry__icon,
-.activity-entry--upcoming .activity-entry__status {
-  color: var(--ui-warning);
-  background: var(--ui-warning-soft);
-}
-
-.activity-entry--ended .activity-entry__icon,
-.activity-entry--ended .activity-entry__status {
-  color: var(--ui-muted);
-  background: var(--ui-bg-soft);
-}
-
-.activity-entry > strong {
-  width: 100%;
-  overflow: hidden;
-  color: var(--ui-ink);
-  font-size: 17px;
-  line-height: 1.35;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.activity-entry__period {
-  margin-top: 5px;
-  color: var(--ui-muted);
-  font-size: 11px;
-}
-
-.activity-entry__footer {
-  margin-top: auto;
-  padding-top: 15px;
-  color: var(--ui-muted);
-}
-
-.activity-entry__footer > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 10px;
-  font-weight: var(--fw-700);
-}
-
-.activity-entry--supported .activity-entry__footer > span {
-  color: var(--ui-primary);
-}
-
-.activity-entry__footer small {
-  color: var(--ui-muted);
-  font-size: 10px;
-}
-
-.activity-entry__footer .i-carbon-arrow-right,
-.activity-entry__footer .i-carbon-locked {
-  font-size: 13px;
-}
-
 .activity-center {
   position: relative;
   height: 100%;
@@ -426,7 +174,7 @@ onUnmounted(() => {
   overflow-y: auto;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-card);
-  background: rgba(255, 255, 255, 0.54);
+  background: color-mix(in srgb, var(--ui-surface) 64%, transparent);
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(67, 141, 99, 0.35) transparent;
@@ -444,17 +192,17 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 8px;
   padding: 5px 10px;
-  border: 1px solid rgba(201, 95, 102, 0.2);
+  border: 1px solid color-mix(in srgb, var(--ui-danger) 28%, transparent);
   border-radius: 10px;
-  color: #9a4048;
-  background: rgba(250, 233, 234, 0.94);
+  color: var(--ui-danger);
+  background: var(--ui-danger-soft);
   font-size: 10px;
 }
 
 .activity-message.success {
-  border-color: rgba(67, 141, 99, 0.2);
-  color: #2e714b;
-  background: rgba(228, 241, 231, 0.94);
+  border-color: color-mix(in srgb, var(--ui-primary) 28%, transparent);
+  color: var(--ui-primary);
+  background: var(--ui-primary-soft);
 }
 
 .activity-message button {
@@ -522,27 +270,7 @@ onUnmounted(() => {
   }
 }
 
-@media (max-width: 1100px) and (min-width: 621px) {
-  .picker-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 900px) {
-  .activity-picker {
-    min-height: auto;
-    padding: 18px 12px 24px;
-  }
-
-  .picker-back {
-    top: 16px;
-    left: 14px;
-  }
-
-  .picker-heading {
-    margin-top: 58px;
-  }
-
   .activity-content,
   .activity-state {
     inset: calc(136px + env(safe-area-inset-top)) 10px 10px;
@@ -563,20 +291,6 @@ onUnmounted(() => {
   .detail-state {
     inset: calc(72px + env(safe-area-inset-top)) 0 0;
     border-radius: 0;
-  }
-}
-
-@media (max-width: 620px) {
-  .picker-heading h1 {
-    font-size: 25px;
-  }
-
-  .picker-list {
-    grid-template-columns: 1fr;
-  }
-
-  .activity-entry {
-    min-height: 164px;
   }
 }
 </style>

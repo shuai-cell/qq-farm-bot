@@ -94,3 +94,91 @@ test('Helper scanner rejects internal captures and incomplete manifests', async 
     fs.writeFileSync(path.join(directory, 'manifest.jsonl'), `${JSON.stringify({ sequence: 1, connection_id: 1, timestamp_ms: 1, direction: 'server_to_client', file: 'bad.bin', size: 10 })}\n`);
     await assert.rejects(scanHelperSession(directory), /没有可解析的二进制帧记录/);
 });
+
+test('Helper scanner pairs frames strictly by client_seq, separates notifications, flags ambiguity, and decrypts TSDK requests', async t => {
+    const { inspectSingleFrame } = require('../dist/services/helper-protocol-capture');
+    const { TsdkRuntime } = require('../dist/utils/tsdk-runtime');
+    const directory = makeSession(t);
+    const tsdkDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qq-helper-tsdk-test-'));
+    t.after(() => fs.rmSync(tsdkDir, { recursive: true, force: true }));
+    const tsdk = new TsdkRuntime({ platform: 'qq', accountId: 'fixture', dataDir: tsdkDir });
+    await tsdk.init();
+    t.after(() => tsdk.destroy());
+
+    const root = loadedTypes.GetGroupReply.root;
+    const YshfSellRequest = root.lookupType('gamepb.activitypb.YshfSellRequest');
+    const ActivityOperateReply = root.lookupType('gamepb.activitypb.ActivityOperateReply');
+    const ItemNotify = root.lookupType('gamepb.itempb.ItemNotify');
+    const HeartbeatRequest = root.lookupType('gamepb.userpb.HeartbeatRequest');
+    const HeartbeatReply = root.lookupType('gamepb.userpb.HeartbeatReply');
+
+    const sellReqPlain = Buffer.from(YshfSellRequest.encode({ activity_id: '2026111708', cmd: 93, params: { shop_gid: '100861234', count: '660' } }).finish());
+    const sellReqEnc = tsdk.transform(sellReqPlain, false);
+    const sellReplyPlain = Buffer.from(ActivityOperateReply.encode({ activity_id: '2026111708', operate_type: 93, yshf_sell: { count: '660', price: '241', total: '159060', quota: '7340', balance: '226700' } }).finish());
+    const itemNotifyBody = Buffer.from(loadedTypes.EventMessage.encode({ message_type: 'gamepb.itempb.ItemNotify', body: ItemNotify.encode({ items: [{ item: { id: '20307', count: '28' }, delta: '28' }] }).finish() }).finish());
+    const hbReqEnc = tsdk.transform(Buffer.from(HeartbeatRequest.encode({ gid: '10001', client_version: '1.17.1' }).finish()), false);
+    const hbReply = Buffer.from(HeartbeatReply.encode({ server_time: '1795708973' }).finish());
+
+    const gate = (meta, body) => Buffer.from(loadedTypes.GateMessage.encode({ meta, body }).finish());
+    const rawFrames = [
+        // Interleaved: seq 121 request (frame 1), heartbeat seq 122 request/response (frames 2,3), seq 121 response (frame 4), ItemNotify (frame 5)
+        { dir: 'client_to_server', file: '000001-send.bin', ts: 1795708973000, bytes: gate({ service_name: 'gamepb.activitypb.ActivityService', method_name: 'Operate', message_type: 1, client_seq: 121, error_code: 0 }, sellReqEnc) },
+        { dir: 'client_to_server', file: '000002-send.bin', ts: 1795708973005, bytes: gate({ service_name: 'gamepb.userpb.UserService', method_name: 'Heartbeat', message_type: 1, client_seq: 122, error_code: 0 }, hbReqEnc) },
+        { dir: 'server_to_client', file: '000003-recv.bin', ts: 1795708973010, bytes: gate({ service_name: 'gamepb.userpb.UserService', method_name: 'Heartbeat', message_type: 2, client_seq: 122, error_code: 0 }, hbReply) },
+        { dir: 'server_to_client', file: '000004-recv.bin', ts: 1795708973020, bytes: gate({ service_name: 'gamepb.activitypb.ActivityService', method_name: 'Operate', message_type: 2, client_seq: 121, error_code: 0 }, sellReplyPlain) },
+        { dir: 'server_to_client', file: '000005-recv.bin', ts: 1795708973025, bytes: gate({ service_name: '', method_name: '', message_type: 3, client_seq: 0, error_code: 0 }, itemNotifyBody) },
+        // Unpaired request (seq 125) and ambiguous duplicate client_seq (seq 126)
+        { dir: 'client_to_server', file: '000006-send.bin', ts: 1795708973030, bytes: gate({ service_name: 'gamepb.sharepb.ShareService', method_name: 'CheckCanShare', message_type: 1, client_seq: 125, error_code: 0 }, Buffer.alloc(0)) },
+        { dir: 'client_to_server', file: '000007-send.bin', ts: 1795708973040, bytes: gate({ service_name: 'gamepb.sharepb.ShareService', method_name: 'CheckCanShare', message_type: 1, client_seq: 126, error_code: 0 }, Buffer.alloc(0)) },
+        { dir: 'client_to_server', file: '000008-send.bin', ts: 1795708973045, bytes: gate({ service_name: 'gamepb.sharepb.ShareService', method_name: 'CheckCanShare', message_type: 1, client_seq: 126, error_code: 0 }, Buffer.alloc(0)) },
+        // Opaque non-protobuf request body should not be misrepresented as plaintext protobuf
+        { dir: 'client_to_server', file: '000009-send.bin', ts: 1795708973050, bytes: gate({ service_name: 'gamepb.unknownpb.UnknownService', method_name: 'Mystery', message_type: 1, client_seq: 127, error_code: 0 }, Buffer.from([0xff, 0xff, 0xff, 0xff, 0xfe])) },
+    ];
+
+    const manifestLines = rawFrames.map((item, index) => {
+        fs.writeFileSync(path.join(directory, item.file), item.bytes);
+        return JSON.stringify({ sequence: index + 1, connection_id: 1, timestamp_ms: item.ts, direction: item.dir, file: item.file, size: item.bytes.length });
+    });
+    fs.writeFileSync(path.join(directory, 'manifest.jsonl'), `${manifestLines.join('\n')}\n`);
+
+    const result = await scanHelperSession(directory);
+    assert.equal(result.frameCount, 9);
+    assert.equal(result.frameStats.pairedCalls, 2);
+    assert.equal(result.frameStats.notifications, 1);
+    assert.equal(result.frameStats.ambiguousCalls, 1);
+
+    const sellPair = result.rpcPairs.find(pair => pair.clientSeq === '121');
+    assert.ok(sellPair);
+    assert.equal(sellPair.status, 'paired');
+    assert.equal(sellPair.cmd, 93);
+    assert.equal(sellPair.request.sequence, 1);
+    assert.equal(sellPair.response.sequence, 4);
+    assert.equal(sellPair.interleavedCount, 2);
+    assert.equal(sellPair.request.tsdkStatus, 'decrypted');
+    assert.equal(sellPair.request.tsdkRoundtripIdentical, true);
+    assert.equal(sellPair.request.decodeStatus, 'decoded-tsdk-protobuf');
+    assert.equal(sellPair.response.decodeStatus, 'decoded-protobuf');
+    assert.match(sellPair.responseSummary, /卖出 660/);
+    assert.equal(sellPair.nearbyNotifications.length, 1);
+    assert.equal(sellPair.nearbyNotifications[0].sequence, 5);
+
+    // Ensure shop_gid is redacted in decoded request frame
+    const reqFrame = result.frames.find(f => f.sequence === 1);
+    assert.equal(reqFrame.decoded.params.shop_gid, '[redacted]');
+    assert.equal(reqFrame.decoded.params.count, '660');
+
+    const unpaired = result.rpcPairs.find(pair => pair.clientSeq === '125');
+    assert.equal(unpaired.status, 'request-only');
+    const ambiguous = result.rpcPairs.find(pair => pair.clientSeq === '126');
+    assert.equal(ambiguous.status, 'ambiguous');
+    assert.equal(ambiguous.candidateFrames.length, 2);
+    const opaqueFrame = result.frames.find(f => f.sequence === 9);
+    assert.equal(opaqueFrame.decodeStatus, 'request-body-transformed-or-opaque');
+    assert.equal(opaqueFrame.decoded, null);
+
+    const inspected = await inspectSingleFrame(directory, 1);
+    assert.equal(inspected.file, '000001-send.bin');
+    assert.equal(inspected.cmd, 93);
+    assert.ok(Array.isArray(inspected.detailedWireFields));
+    assert.ok(inspected.detailedWireFields.some(f => f.field === 193));
+});

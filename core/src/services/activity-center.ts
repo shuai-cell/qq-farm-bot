@@ -5,10 +5,16 @@ import shareRewardInstances from '../activity-data/share-reward-instances.json';
 import pendingContent from '../activity-data/pending-content.json';
 
 const LongModule = require('long');
-const { sendMsgAsync, GatewayError } = require('../utils/network');
+const { sendMsgAsync, GatewayError, getUserState } = require('../utils/network');
 const { types } = require('../utils/proto');
 const { getItemById, getItemImageById, getEffectiveSellInfo, getMutantEffectsByIds } = require('../config/gameConfig');
-const { getServerTimeSec, getSystemDateKey } = require('../utils/utils');
+const { getServerTimeSec, getSystemDateKey, getSystemClockMinutes } = require('../utils/utils');
+const { getDataFile } = require('../config/runtime-paths');
+const { createDailyClaimLedger } = require('./activity-center/sweet-potato-daily');
+const { enterFriendFarm, leaveFriendFarm } = require('./friend/api');
+const sweetPotatoAccountId = String(process.env.FARM_ACCOUNT_ID || '');
+const sweetPotatoAccountToken = /^\d+$/.test(sweetPotatoAccountId) ? sweetPotatoAccountId : `id-${Buffer.from(sweetPotatoAccountId || 'unknown', 'utf8').toString('hex')}`;
+const sweetPotatoSeedLedger = createDailyClaimLedger(getDataFile(`sweet-potato-seed-claims-${sweetPotatoAccountToken}.json`));
 const { getBag, getBagItems } = require('./warehouse');
 const { getActivityWindows, getSellConditionContext } = require('./activity-windows');
 const { buildActivityGameplayBindings, resolveActivityGameplays } = require('./activity-gameplay-registry');
@@ -19,6 +25,7 @@ const { createCharityActivityService } = require('./activity-center/charity');
 const { createQixiActivityService } = require('./activity-center/qixi');
 const { createQingMeiActivityService } = require('./activity-center/qingmei');
 const { createPetDiaryService } = require('./activity-center/pet-diary');
+const { createSweetPotatoService } = require('./activity-center/sweet-potato');
 const {
     createEmptyCharityRedFlowerState,
     loadCharityRedFlowerState,
@@ -533,6 +540,99 @@ async function getActivityDirectorySnapshot() {
     };
 }
 
+async function getSweetPotatoContext() {
+    const groupId = '2026111707';
+    const ids = { group: groupId, main: '2026111708', secondary: '2026111709' };
+    const serverTime = getServerTimeSec();
+    const allLandsRequest = types.AllLandsRequest.encode({ host_gid: Number(getUserState()?.gid) || 0 }).finish();
+    const bagRequest = types.BagRequest.encode({}).finish();
+    const bulletinRequest = types.GetBulletinListRequest.encode({ count: 100 }).finish();
+    const [landResult, bagResult, bulletinResult, activityResult] = await Promise.allSettled([
+        sendMsgAsync('gamepb.plantpb.PlantService', 'AllLands', allLandsRequest).then((reply: any) => types.AllLandsReply.decode(reply.body)),
+        sendMsgAsync('gamepb.itempb.ItemService', 'Bag', bagRequest).then((reply: any) => types.BagReply.decode(reply.body)),
+        sendMsgAsync('gamepb.bulletinboardpb.BulletinBoardService', 'GetBulletinList', bulletinRequest).then((reply: any) => types.GetBulletinListReply.decode(reply.body)),
+        sendMsgAsync('gamepb.activitypb.ActivityService', 'List', types.ActivityListRequest.encode({ game_scene_id: 1 }).finish()).then((reply: any) => types.ActivityListReply.decode(reply.body)),
+    ]);
+    const landsReply = settledValue(landResult);
+    const bagReply = settledValue(bagResult);
+    const bulletinsReply = settledValue(bulletinResult);
+    const activityReply = settledValue(activityResult);
+    const bulletinItem = (bulletinsReply?.bulletins || []).find((item: any) => String(item.id) === '26112401' || String(item.title || '').includes('以薯换福'));
+    let bulletin = null;
+    if (bulletinItem) {
+        try {
+            const detailRequest = types.GetBulletinDetailRequest.encode({ id: bulletinItem.id }).finish();
+            const detailResponse = await sendMsgAsync('gamepb.bulletinboardpb.BulletinBoardService', 'GetBulletinDetail', detailRequest);
+            const detail = types.GetBulletinDetailReply.toObject(types.GetBulletinDetailReply.decode(detailResponse.body), { longs: String, enums: String, bytes: String });
+            bulletin = { id: int64String(bulletinItem.id), title: String(detail.title || bulletinItem.title || '以薯换福'), content: String(detail.content || ''), imageUrl: String(detail.image_url || bulletinItem.image_url || ''), startTime: String(detail.begin_time || ''), endTime: String(detail.end_time || '') };
+        } catch {
+            bulletin = { id: int64String(bulletinItem.id), title: String(bulletinItem.title || '以薯换福'), content: '', imageUrl: String(bulletinItem.image_url || ''), startTime: '', endTime: '' };
+        }
+    }
+    const landWindows = activityReply?.activity_windows || [];
+    const activityWindow = landWindows.find((window: any) => String(window.id) === groupId);
+    const activityGroup = (activityReply?.activities || []).find((entry: any) => String(entry.activity?.activity_id) === groupId);
+    const children = activityGroup?.children || [];
+    const landStates = (landsReply?.lands || []).map((land: any) => {
+        const plant = land.plant;
+        const phase = plant?.phases?.[plant.phases.length - 1];
+        const plantId = int64String(plant?.id);
+        const fruitId = int64String(plant?.fruit_id);
+        return {
+            id: int64String(land.id), unlocked: land.unlocked === true,
+            plant: plant ? {
+                id: plantId,
+                name: plantId === '1020307' ? '红薯' : String(plant.name || ''),
+                fruitId,
+                fruitName: fruitId === '40307' ? '红薯' : '',
+                fruitCount: int64String(plant.fruit_num),
+                remainingFruit: int64String(plant.left_fruit_num),
+                mature: int64Number(phase?.phase) === 6,
+                activityCrop: plantId === '1020307',
+            } : null,
+        };
+    });
+    const sweetPotatoItemNames: Record<string, string> = { '1032': '蜜薯', '1033': '福气币' };
+    const sweetPotatoItemImages: Record<string, string> = {
+        '1032': '/activity-assets/sweet-potato/honey.svg',
+    };
+    const items = (getBagItems(bagReply) || []).map((item: any) => {
+        const id = int64String(item.id);
+        const info = getItemById(Number(id));
+        return {
+            id, name: sweetPotatoItemNames[id] || String(info?.name || `物品 ${id}`),
+            count: int64String(item.count),
+            image: sweetPotatoItemImages[id] || getItemImageById(Number(id)) || '',
+        };
+    });
+    const groupHead = activityGroup?.activity || children[0]?.activity || {};
+    const startTime = activityWindow ? int64Number(activityWindow.begin_time) : int64Number(groupHead.begin_time);
+    const endTime = activityWindow ? int64Number(activityWindow.end_time) : int64Number(groupHead.end_time);
+    return {
+        activityId: groupId, title: '以薯换福', serverTime, startTime, endTime,
+        active: startTime > 0 && endTime > 0 && serverTime >= startTime && serverTime < endTime,
+        groupFound: !!activityGroup || !!activityWindow,
+        bulletin,
+        rules: bulletin?.content ? bulletin.content.split(/\r?\n/).map((line: string) => line.trim()).filter(Boolean) : [],
+        activities: [{ id: ids.main, name: '以薯换福', type: 26 }, { id: ids.secondary, name: '以薯换福', type: 6 }],
+        lands: landStates,
+        items,
+        currency: [],
+        summary: {
+            bagItemKinds: items.length,
+            plantedLands: landStates.filter((land: any) => land.plant?.activityCrop).length,
+            matureLands: landStates.filter((land: any) => land.plant?.activityCrop && land.plant.mature).length,
+        },
+        evidence: {
+            groupId, mainId: ids.main, secondaryId: ids.secondary, bulletinId: bulletin?.id || '26112401',
+            capturedPlantSeedId: '20307', capturedPlantReplyId: '1020307', capturedPlantReplyName: '红薯',
+            capturedFruitId: '40307', capturedHoneyItemId: '1032',
+            attribution: '土地与公告仅用于展示；活动状态与动作以 GetGroup field130 和已验证 cmd 消息为准。',
+        },
+        errors: { lands: settledError(landResult), bag: settledError(bagResult), bulletin: settledError(bulletinResult), activity: settledError(activityResult) },
+    };
+}
+
 const petDiaryService = createPetDiaryService({
     types, sendMsgAsync, getBag, getBagItems, getServerTimeSec, itemDto,
     int64String, int64Number, textContent, businessError, positiveDecimal,
@@ -545,6 +645,14 @@ function serializeMutation<T>(operation: () => Promise<T>): Promise<T> {
     return result;
 }
 
+const sweetPotatoService = createSweetPotatoService({
+    types, sendMsgAsync, getUserState, getServerTimeSec, getSystemDateKey, getSystemClockMinutes,
+    dailyClaimLedger: sweetPotatoSeedLedger, accountId: process.env.FARM_ACCOUNT_ID || '',
+    enterFriendFarm, leaveFriendFarm, getBag, getBagItems,
+    int64String, int64Number, positiveDecimal, businessError, serializeMutation, itemDto,
+    getContext: getSweetPotatoContext,
+});
+
 module.exports = {
     getPetDiary: petDiaryService.getPetDiary,
     operatePetDiary: petDiaryService.operatePetDiary,
@@ -554,6 +662,7 @@ module.exports = {
     reconcileCharityProgressState,
     buildActivityDirectory,
     getActivityDirectorySnapshot,
+    ...sweetPotatoService,
     getRanchActivityDirectorySnapshot,
     getActivityCenterSnapshot,
     getCurrentSeasonEvent,

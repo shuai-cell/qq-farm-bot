@@ -36,6 +36,46 @@ function loadJson(file: string): any | null {
 }
 function mountProtocolCaptureRoutes(app: Application, ctx: AdminContext): void {
     const auth = createAuthRequired(ctx);
+    app.get('/api/protocol-capture/helper-session/discover', auth, requireAdmin, (req: Request, res: Response) => {
+        try {
+            const saved = settingsStore.getSettings();
+            const rawInput = String(req.query?.parent || saved.helperSessionDirectory || '').trim();
+            if (!rawInput) return res.json({ ok: true, data: { parent: '', sessions: [] } });
+            const resolved = path.resolve(rawInput);
+            const candidates: string[] = [];
+            const isSessionDir = (dir: string) => fs.existsSync(path.join(dir, 'session.json')) && fs.existsSync(path.join(dir, 'manifest.jsonl'));
+            let parentDir = resolved;
+            if (fs.existsSync(resolved) && fs.statSync(resolved).isDirectory()) {
+                if (isSessionDir(resolved)) {
+                    parentDir = path.dirname(resolved);
+                }
+            } else {
+                parentDir = path.dirname(resolved);
+            }
+            if (fs.existsSync(parentDir) && fs.statSync(parentDir).isDirectory()) {
+                for (const entry of fs.readdirSync(parentDir, { withFileTypes: true })) {
+                    if (!entry.isDirectory()) continue;
+                    const child = path.join(parentDir, entry.name);
+                    if (isSessionDir(child)) candidates.push(child);
+                }
+            }
+            const sessions = candidates.slice(0, 50).map(dir => {
+                let startedAt = '';
+                let frameCount = 0;
+                try {
+                    const meta = JSON.parse(fs.readFileSync(path.join(dir, 'session.json'), 'utf8'));
+                    if (Number(meta.started_at_ms)) startedAt = new Date(Number(meta.started_at_ms)).toISOString();
+                } catch {}
+                try {
+                    frameCount = fs.readdirSync(dir).filter((n: string) => /^\d+-(?:send|recv)\.bin$/.test(n)).length;
+                } catch {}
+                return { id: path.basename(dir), directory: dir, startedAt, frameCount };
+            }).sort((a, b) => b.id.localeCompare(a.id));
+            res.json({ ok: true, data: { parent: parentDir, sessions } });
+        } catch (error: any) {
+            res.status(400).json({ ok: false, error: String(error?.message || '枚举会话目录失败').slice(0, 500) });
+        }
+    });
     app.post('/api/protocol-capture/helper-session/scan', auth, requireAdmin, async (req: Request, res: Response) => {
         try {
             const saved = settingsStore.getSettings();
@@ -81,13 +121,14 @@ function mountProtocolCaptureRoutes(app: Application, ctx: AdminContext): void {
     app.get('/api/protocol-capture', auth, requireAdmin, async (_req: Request, res: Response) => {
         try {
             const settings = settingsStore.getSettings();
-            let helperIndex = loadJson(settingsStore.helperIndexFile(settings.helperSessionDirectory));
+            const hasSessionDirectory = Boolean(String(settings.helperSessionDirectory || '').trim());
+            let helperIndex = hasSessionDirectory ? loadJson(settingsStore.helperIndexFile(settings.helperSessionDirectory)) : null;
             if (helperIndex && path.resolve(helperIndex.directory) !== path.resolve(settings.helperSessionDirectory)) helperIndex = null;
             let totalBytes = 0;
-            const helperAssetDirectory = settingsStore.helperAssetDirectory(settings.helperSessionDirectory);
-            const assetsManifest = loadJson(path.join(helperAssetDirectory, 'manifest.json'));
-            if (fs.existsSync(settingsStore.helperAssetDirectory(settings.helperSessionDirectory))) {
-                const stack = [settingsStore.helperAssetDirectory(settings.helperSessionDirectory)];
+            const helperAssetDirectory = hasSessionDirectory ? settingsStore.helperAssetDirectory(settings.helperSessionDirectory) : '';
+            const assetsManifest = helperAssetDirectory ? loadJson(path.join(helperAssetDirectory, 'manifest.json')) : null;
+            if (helperAssetDirectory && fs.existsSync(helperAssetDirectory)) {
+                const stack = [helperAssetDirectory];
                 while (stack.length) {
                     const current = stack.pop();
                     for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
@@ -97,27 +138,33 @@ function mountProtocolCaptureRoutes(app: Application, ctx: AdminContext): void {
                     }
                 }
             }
-            const bodyDirectory = settingsStore.helperRawBodyDirectory(settings.helperSessionDirectory);
-            totalBytes += currentSessionDirectoryBytes(bodyDirectory);
+            const bodyDirectory = hasSessionDirectory ? settingsStore.helperRawBodyDirectory(settings.helperSessionDirectory) : '';
+            if (bodyDirectory) totalBytes += currentSessionDirectoryBytes(bodyDirectory);
             const activities = (helperIndex?.activities || []).map((activity: any) => ({
                 ...activity,
-                rawBodyPath: activity.rawBodyFile ? path.join(bodyDirectory, activity.rawBodyFile) : '',
+                rawBodyPath: activity.rawBodyFile && bodyDirectory ? path.join(bodyDirectory, activity.rawBodyFile) : '',
             }));
             const sessions = helperIndex ? [{
                 date: helperIndex.startedAt || '', startedAt: helperIndex.startedAt || '', formatVersion: helperIndex.formatVersion || 0,
-                id: helperIndex.id, bytes: helperIndex.bytes || 0, frameCount: helperIndex.frameCount || 0,
+                indexSchemaVersion: Number(helperIndex.indexSchemaVersion) || 1,
+                id: helperIndex.id, directory: helperIndex.directory || settings.helperSessionDirectory,
+                bytes: helperIndex.bytes || 0, frameCount: helperIndex.frameCount || 0,
                 activityCount: helperIndex.activityCount || 0, frameErrors: helperIndex.frameErrors || 0,
-                connections: helperIndex.connections || [], activities,
+                trafficStats: helperIndex.trafficStats || null,
+                frameStats: helperIndex.frameStats || null,
+                decoderMeta: helperIndex.decoderMeta || null,
+                connections: helperIndex.connections || [],
+                activities,
+                frames: helperIndex.frames || [],
+                rpcPairs: helperIndex.rpcPairs || [],
+                notifications: helperIndex.notifications || [],
+                methodSummary: helperIndex.methodSummary || [],
             }] : [];
-            const resourceIndex = loadJson(settingsStore.helperResourceManifestFile(settings.helperSessionDirectory));
+            const resourceIndex = hasSessionDirectory ? loadJson(settingsStore.helperResourceManifestFile(settings.helperSessionDirectory)) : null;
             const resources = resourceIndex?.resources || assetsManifest?.resources || helperIndex?.resources || [];
-            if (fs.existsSync(bodyDirectory)) {
-                for (const entry of fs.readdirSync(bodyDirectory, { withFileTypes: true })) if (entry.isFile()) totalBytes += fs.statSync(path.join(bodyDirectory, entry.name)).size;
-            }
             const manifestSettings = cocosManifest.runtimeSettings();
-            const manifestIndex = loadJson(settingsStore.helperResourceManifestFile(settings.helperSessionDirectory));
-            const extractedResources = [...mapExternalResources(helperIndex || { activities: [] }), ...(manifestIndex?.resources || [])];
-            const storage = settingsStore.pruneHelperStorage(settings.helperSessionDirectory);
+            const extractedResources = [...mapExternalResources(helperIndex || { activities: [] }), ...(resourceIndex?.resources || [])];
+            const storage = hasSessionDirectory ? settingsStore.pruneHelperStorage(settings.helperSessionDirectory) : { usedBytes: 0, maxBytes: settings.maxBytes, currentDirectory: '' };
             res.json({ ok: true, data: {
                 settings, manifestSettings, storage, source: 'qq-farm-code-helper', directory: settings.helperSessionDirectory,
                 helperSessionDirectory: settings.helperSessionDirectory,
@@ -125,6 +172,19 @@ function mountProtocolCaptureRoutes(app: Application, ctx: AdminContext): void {
                 indexedAt: helperIndex?.startedAt || '', sessions, totalBytes, assets: [...extractedResources, ...resources].slice(-500).reverse(),
             } });
         } catch (error: any) { res.status(500).json({ ok: false, error: error.message || '读取 Helper 会话索引失败' }); }
+    });
+    app.get('/api/protocol-capture/helper-session/frame', auth, requireAdmin, async (req: Request, res: Response) => {
+        try {
+            const saved = settingsStore.getSettings();
+            const directory = String(req.query?.directory || saved.helperSessionDirectory || '').trim();
+            const target = String(req.query?.file || req.query?.sequence || '').trim();
+            if (!directory) return res.status(400).json({ ok: false, error: '请先指定 Helper 会话目录' });
+            if (!target) return res.status(400).json({ ok: false, error: '请指定帧文件名或序号' });
+            const detail = await helperCapture.inspectSingleFrame(directory, target);
+            res.json({ ok: true, data: detail });
+        } catch (error: any) {
+            res.status(400).json({ ok: false, error: String(error?.message || '读取单帧详情失败').slice(0, 1000) });
+        }
     });
     app.post('/api/protocol-capture/resource-manifest', auth, requireAdmin, async (req: Request, res: Response) => {
         try {
