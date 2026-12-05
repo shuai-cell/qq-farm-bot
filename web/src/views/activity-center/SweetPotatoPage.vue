@@ -173,7 +173,7 @@ const shareTokenValid = computed(() => /^\d+:\S+$/.test(shareTokenInput.value.tr
 
 const exchangeTarget = computed(() => exchangeItem.value === null ? null : catalog.value.find(item => item.index === exchangeItem.value) || null)
 function inventoryRemaining(item: SweetPotatoCatalogEntry) {
-  const value = item.remainingCountKnown ? item.remainingCount : item.remainingCount ?? item.limit
+  const value = item.remainingCountKnown === true ? item.remainingCount : null
   return /^\d+$/.test(String(value ?? '')) ? String(value) : null
 }
 const exchangeMax = computed(() => {

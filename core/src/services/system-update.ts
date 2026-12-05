@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { isProcessAlive, readLockMetadata } = require('@qq-farm-bot/session-contract');
 const { getRuntimePaths, isPackaged } = require('../config/runtime-paths');
-const { writeJsonFileAtomic } = require('./json-db');
+const { readJsonFileStrict, writeJsonFileAtomic } = require('./json-db');
 const { UPDATE_SETTINGS_FILENAME, readBackupEnabled } = require('./release-compat');
 const releaseManager = require('./release-manager');
 const { inspectInstallation, installStamp, targetFingerprints, runningComponents, compareComponents, hostMaintenanceMessage } = require('./update-plan');
@@ -68,6 +68,7 @@ export interface SystemUpdateStatus {
     releases: RollbackReleaseItem[];
     releasesSummary: ReleasesSummary;
     keepBackups: boolean;
+    gitProxyEnabled: boolean;
 }
 
 export interface SystemUpdateServiceOptions {
@@ -85,6 +86,14 @@ export interface SystemUpdateServiceOptions {
 
 function createUpdateError(message: string, statusCode = 400, code = 'SYSTEM_UPDATE_ERROR'): Error {
     return Object.assign(new Error(message), { statusCode, code });
+}
+
+function readUpdateSettings(runtimeDir: string): Record<string, unknown> {
+    const settings = readJsonFileStrict(path.join(runtimeDir, UPDATE_SETTINGS_FILENAME), () => ({}));
+    if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+        throw createUpdateError('更新设置格式无效，请检查 update-settings.json', 500, 'INVALID_UPDATE_SETTINGS');
+    }
+    return settings;
 }
 
 function defaultExecGit(cwd: string, args: string[]): Promise<string> {
@@ -158,6 +167,14 @@ function createSystemUpdateService(options: SystemUpdateServiceOptions = {}) {
         const paths = getRuntimePaths();
         const runtimeDir = options.runtimeDir ? path.resolve(options.runtimeDir) : paths.runtimeDir;
         return { ...paths, runtimeDir };
+    };
+
+    const execRemoteGit = (repoRoot: string, runtimeDir: string, args: string[]) => {
+        const gitProxyEnabled = readUpdateSettings(runtimeDir).gitProxyEnabled !== false;
+        const config = gitProxyEnabled
+            ? ['-c', 'url.https://gh-proxy.com/https://github.com/.insteadOf=https://github.com/']
+            : [];
+        return execGit(repoRoot, [...config, ...args]);
     };
 
     const detectEnv = async () => {
@@ -408,6 +425,7 @@ function createSystemUpdateService(options: SystemUpdateServiceOptions = {}) {
         const deployBusy = job?.status === 'running' || isDeployLockAlive(envInfo.paths.runtimeDir);
         const releasesDir = getReleasesDirForEnv(envInfo);
         const keepBackups = readBackupEnabled(envInfo.paths.runtimeDir);
+        const gitProxyEnabled = readUpdateSettings(envInfo.paths.runtimeDir).gitProxyEnabled !== false;
         if (releasesDir && !deployBusy) {
             releasesData = await releaseManager.listReleases({
                 repoRoot: envInfo.repoRoot,
@@ -454,6 +472,7 @@ function createSystemUpdateService(options: SystemUpdateServiceOptions = {}) {
                 releases: releasesData.releases,
                 releasesSummary: releasesData.summary,
                 keepBackups,
+                gitProxyEnabled,
             };
         }
 
@@ -538,6 +557,7 @@ function createSystemUpdateService(options: SystemUpdateServiceOptions = {}) {
             releases: releasesData.releases,
             releasesSummary: releasesData.summary,
             keepBackups,
+            gitProxyEnabled,
         };
     };
 
@@ -551,7 +571,7 @@ function createSystemUpdateService(options: SystemUpdateServiceOptions = {}) {
             throw createUpdateError('当前分支未关联远程跟踪分支，或处于游离 HEAD 状态', 400, 'NO_UPSTREAM');
         }
         try {
-            await execGit(envInfo.repoRoot, ['fetch', '--prune', repo.remote]);
+            await execRemoteGit(envInfo.repoRoot, envInfo.paths.runtimeDir, ['fetch', '--prune', repo.remote]);
             lastCheckedAt = now();
             lastCheckError = '';
         } catch (err: any) {
@@ -589,7 +609,7 @@ function createSystemUpdateService(options: SystemUpdateServiceOptions = {}) {
 
         const fromCommit = repo.shortCommit;
         try {
-            await execGit(envInfo.repoRoot, ['pull', '--ff-only', repo.remote, repo.remoteBranch]);
+            await execRemoteGit(envInfo.repoRoot, envInfo.paths.runtimeDir, ['pull', '--ff-only', repo.remote, repo.remoteBranch]);
             lastPulledAt = now();
         } catch (err: any) {
             throw createUpdateError(`拉取代码失败：${err?.message || 'git pull 执行失败'}`, 400, 'GIT_PULL_FAILED');
@@ -802,8 +822,29 @@ function createSystemUpdateService(options: SystemUpdateServiceOptions = {}) {
         if (envInfo.mode === 'docker' || envInfo.mode === 'binary') {
             throw createUpdateError(envInfo.unsupportedReason || '当前运行方式不支持修改备份设置', 400, 'UNSUPPORTED_ENVIRONMENT');
         }
-        writeJsonFileAtomic(path.join(envInfo.paths.runtimeDir, UPDATE_SETTINGS_FILENAME), { keepBackups: enabled });
+        writeJsonFileAtomic(path.join(envInfo.paths.runtimeDir, UPDATE_SETTINGS_FILENAME), {
+            ...readUpdateSettings(envInfo.paths.runtimeDir),
+            keepBackups: enabled,
+        });
         return { keepBackups: enabled };
+    });
+
+    const setGitProxyEnabled = (enabled: unknown) => withOpMutex(async () => {
+        if (typeof enabled !== 'boolean') {
+            throw createUpdateError('gitProxyEnabled 参数必须是布尔值', 400, 'INVALID_GIT_PROXY_SETTING');
+        }
+        const envInfo = await detectEnv();
+        if (!envInfo.gitSupported) {
+            throw createUpdateError(envInfo.unsupportedReason || '当前运行方式不支持 Git 加速设置', 400, 'UNSUPPORTED_ENVIRONMENT');
+        }
+        if (readJobState(envInfo.paths.runtimeDir)?.status === 'running' || isDeployLockAlive(envInfo.paths.runtimeDir)) {
+            throw createUpdateError('当前已有部署或更新任务正在运行，请稍候完成后再试', 409, 'UPDATE_BUSY');
+        }
+        writeJsonFileAtomic(path.join(envInfo.paths.runtimeDir, UPDATE_SETTINGS_FILENAME), {
+            ...readUpdateSettings(envInfo.paths.runtimeDir),
+            gitProxyEnabled: enabled,
+        });
+        return { gitProxyEnabled: enabled };
     });
 
     return {
@@ -814,6 +855,7 @@ function createSystemUpdateService(options: SystemUpdateServiceOptions = {}) {
         rollbackRelease,
         deleteReleases,
         setBackupEnabled,
+        setGitProxyEnabled,
     };
 }
 
@@ -828,4 +870,5 @@ module.exports = {
     rollbackSystemRelease: (releaseId: unknown) => defaultSystemUpdateService.rollbackRelease(releaseId),
     deleteSystemReleases: (payload?: { releaseIds?: unknown; cleanOrphans?: unknown }) => defaultSystemUpdateService.deleteReleases(payload),
     setSystemBackupEnabled: (enabled: unknown) => defaultSystemUpdateService.setBackupEnabled(enabled),
+    setSystemGitProxyEnabled: (enabled: unknown) => defaultSystemUpdateService.setGitProxyEnabled(enabled),
 };

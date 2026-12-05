@@ -1,5 +1,7 @@
 # Helper 协议会话与活动素材索引
 
+> Helper 协议采集页面、分享链接探测插件及配套接口已移除。以下内容保留为历史协议核验记录，页面操作步骤不再适用于当前版本。
+
 网页“协议采集”页面只读 `qq-farm-code-helper-main` 生成的 Helper 会话；不采集 `qq-farm-bot` 自身 WebSocket 流量。
 
 ## 页面操作

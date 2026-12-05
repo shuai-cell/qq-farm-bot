@@ -2,11 +2,10 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import api, { getApiErrorMessage } from '@/api'
 
-type RanchFeedStage = 'any' | 'longest' | 'to_production' | 'near_harvest'
+type RanchFeedStage = 'any' | 'longest' | 'near_harvest'
 
 export interface AutomationConfig {
   ranch_harvest?: boolean
-  ranch_produce?: boolean
   ranch_buy?: boolean
   ranch_upgrade?: boolean
   ranch_activate_shed?: boolean
@@ -25,12 +24,10 @@ export interface AutomationConfig {
   ranch_clean?: boolean
   ranch_stroke?: boolean
   ranch_friend_steal?: boolean
-  ranch_friend_produce?: boolean
   ranch_friend_clean?: boolean
   ranch_friend_mosquito?: boolean
   ranch_task?: boolean
   ranch_illustrated?: boolean
-  ranch_share?: boolean
   ranch_daily_benefit?: boolean
   ranch_check_minutes?: number
   ranch_strategy?: string
@@ -54,6 +51,7 @@ export interface AutomationConfig {
   friend_steal?: boolean
   friend_help?: boolean
   friend_bad?: boolean
+  friend_auto_place_social_items?: boolean
   friend_help_exp_limit?: boolean
   friend_help_protect_dog_ignore_exp_limit?: boolean
   fertilizer_gift?: boolean

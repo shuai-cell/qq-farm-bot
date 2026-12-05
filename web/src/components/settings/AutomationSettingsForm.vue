@@ -50,7 +50,6 @@ const ripeningEnabled = computed(() => ripeningOnly.value || settings.value.auto
 const ripeningFertilizerLabel = computed(() => settings.value.automation.fertilizer === 'normal_ripen' ? '普通化肥' : '有机化肥')
 const ranchSwitches = [
   ['ranch_harvest', '自动收获'],
-  ['ranch_produce', '自动生产'],
   ['ranch_buy', '自动补栏（金券）'],
   ['ranch_activate_shed', '自动解锁一级棚（免费）'],
   ['ranch_upgrade', '自动升级建筑（金券）'],
@@ -65,12 +64,10 @@ const ranchSwitches = [
   ['ranch_feed_organic', '有机罐头', 'ranch_feed_organic_stage'],
   ['ranch_task', '自动领取任务奖励'],
   ['ranch_illustrated', '自动领取图鉴奖励'],
-  ['ranch_share', '每日分享礼包'],
   ['ranch_daily_benefit', '每日商城福利'],
 ] as const
 const ranchFriendSwitches = [
   ['ranch_friend_steal', '自动偷取产物'],
-  ['ranch_friend_produce', '自动帮忙生产'],
   ['ranch_friend_clean', '自动清理'],
   ['ranch_stroke', '自动抚摸动物'],
   ['ranch_friend_mosquito', '自动放蚊子'],
@@ -83,7 +80,6 @@ const ranchStrategies = [
 const ranchFeedStages = [
   { label: '可喂养时就用', value: 'any' },
   { label: '仅最长阶段', value: 'longest' },
-  { label: '成长期 · 加速到生产期', value: 'to_production' },
   { label: '成熟期 · 距收获 10 分钟内', value: 'near_harvest' },
 ]
 </script>
@@ -102,7 +98,7 @@ const ranchFeedStages = [
                 {{ panel === 'strategy' ? '养殖策略' : '日常牧场' }}
               </h4>
               <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                {{ panel === 'strategy' ? '按窝和棚的空位补栏' : '管理生产、收获、补栏与每日奖励' }}
+                {{ panel === 'strategy' ? '按窝和棚的空位补栏' : '管理收获、补栏与每日福利' }}
               </p>
             </div>
           </div>
@@ -362,6 +358,14 @@ const ranchFeedStages = [
               </div>
               <div class="automation-setting-item">
                 <BaseSwitch v-model="settings.automation.friend_bad" class="automation-setting-item" label="自动捣乱" />
+              </div>
+              <div class="sm:col-span-2 space-y-2">
+                <div class="automation-setting-item">
+                  <BaseSwitch v-model="settings.automation.friend_auto_place_social_items" class="automation-setting-item" label="自动放置农场级特殊道具（小兔子）" />
+                </div>
+                <p class="px-3 text-xs text-gray-500 dark:text-gray-400">
+                  仅在本轮原本会拜访的好友农场尝试放置；背包没有可用道具时跳过，不额外增加拜访。
+                </p>
               </div>
               <div class="automation-setting-item">
                 <BaseSwitch v-model="settings.automation.friend_help_exp_limit" class="automation-setting-item" label="经验满不帮忙" />

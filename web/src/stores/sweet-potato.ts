@@ -9,7 +9,7 @@ export interface SweetPotatoAction {
   availabilityKnown: boolean
   reason?: string
 }
-export interface SweetPotatoCatalogEntry { index: number, itemId: string | null, name: string, nameKnown: boolean, price: string, status: number, statusMeaningKnown?: boolean, exchangeable: boolean, limit: string, limitMeaning?: string, totalLimit?: string, exchangedCount?: string, remainingCount?: string, remainingCountKnown?: boolean, exchangedToday: string, field6?: string, field7?: string, image: string }
+export interface SweetPotatoCatalogEntry { index: number, itemId: string | null, name: string, nameKnown: boolean, price: string, status: number, statusMeaningKnown?: boolean, exchangeable: boolean, limit: string, limitMeaning?: string, totalLimit?: string, exchangedCount?: string, remainingCount?: string | null, remainingCountKnown?: boolean, exchangedToday: string, field6?: string, field7?: string, image: string }
 export interface SweetPotatoRecord { timestamp: number | string, gid: string, count: string, total: string, name: string, avatar: string, level: number, commission: string }
 export interface SweetPotatoSnapshot {
   activityId: string
@@ -51,7 +51,7 @@ const decimal = (value: unknown) => typeof value === 'string' && /^\d+$/.test(va
 function validCatalog(value: unknown): value is SweetPotatoCatalogEntry[] {
   return Array.isArray(value) && value.every(item => item && Number.isSafeInteger(item.index) && item.index > 0
     && decimal(item.price) && decimal(item.limit) && typeof item.exchangeable === 'boolean'
-    && (item.remainingCount === undefined || decimal(item.remainingCount))
+    && (item.remainingCount == null || decimal(item.remainingCount))
     && (item.totalLimit === undefined || decimal(item.totalLimit))
     && (item.exchangedCount === undefined || decimal(item.exchangedCount)))
 }
@@ -201,7 +201,7 @@ export const useSweetPotatoStore = defineStore('sweet-potato', () => {
           if (item.remainingCountKnown !== true || !decimal(item.remainingCount)) return item
           const remainingLimit = BigInt(item.remainingCount!).toString()
           return { ...item, totalLimit: item.totalLimit || item.limit, remainingCount: remainingLimit,
-            remainingCountKnown: true, exchangeable: BigInt(remainingLimit) > 0n }
+            remainingCountKnown: true, exchangeable: item.exchangeable && BigInt(remainingLimit) > 0n }
         })
         applyCatalog(goods)
         // cmd97 may include the latest coin balance; an absent balance must not reset it to zero.
@@ -295,7 +295,7 @@ export const useSweetPotatoStore = defineStore('sweet-potato', () => {
     const exchangeEntry = action === 'exchange' ? catalog.value.find(item => item.index === Number(body.index)) : undefined
     if (action === 'exchange') {
       const remaining = exchangeEntry ? remainingCount(exchangeEntry) : null
-      if (catalogStale.value || catalogLoading.value || !exchangeEntry || remaining === null || BigInt(remaining) < BigInt(String(body.count || '0'))) return false
+      if (catalogStale.value || catalogLoading.value || !exchangeEntry?.exchangeable || remaining === null || BigInt(remaining) < BigInt(String(body.count || '0'))) return false
     }
     const requestGeneration = generation
     mutationVersion++

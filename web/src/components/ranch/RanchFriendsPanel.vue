@@ -17,7 +17,7 @@ const ranch = useRanchStore()
 const { state, loading, error } = storeToRefs(ranch)
 const { currentAccountId } = storeToRefs(useAccountStore())
 const toast = useToastStore()
-const { disabled, request, requestDirect } = useRanchActions()
+const { disabled, request } = useRanchActions()
 
 const friends = ref<any[]>([])
 const listLoaded = ref(false)
@@ -144,14 +144,10 @@ const visibleEntries = computed(() => visible.value.map((friend) => {
   const gid = String(friend.gid ?? '')
   const detail = detailOf(gid)
   const blacklisted = blacklistedSet.value.has(Number(gid))
-  const canHelpProduce = detail
-    ? detail.ranches.some((pen: any) => pen.animals.some((animal: any) => animal.canProduce))
-    : friend.canMidwife
   return {
     friend,
     gid,
-    canHelpProduce,
-    statusId: blacklisted || canHelpProduce || friend.canSteal || friend.canHelp ? `ranch-friend-status-${gid}` : undefined,
+    statusId: blacklisted || friend.canSteal || friend.canHelp ? `ranch-friend-status-${gid}` : undefined,
     expanded: !blacklisted && expandedGid.value === gid,
     blacklisted,
     detail,
@@ -418,9 +414,6 @@ async function reloadList() {
                 <span v-if="entry.statusId" :id="entry.statusId" class="friend-tags">
                   <span v-if="entry.blacklisted" class="f-tag f-tag--blocked">已拉黑</span>
                   <template v-else>
-                    <span v-if="entry.canHelpProduce" class="f-tag">
-                      <span class="i-carbon-circle-dash" aria-hidden="true" />可帮生产
-                    </span>
                     <span v-if="entry.friend.canSteal" class="f-tag f-tag--steal">
                       <span class="i-carbon-shopping-bag" aria-hidden="true" />可偷
                     </span>
@@ -476,18 +469,6 @@ async function reloadList() {
                   </div>
                   <div class="friend-overview__actions">
                     <NButton
-                      v-if="entry.canHelpProduce"
-                      size="small"
-                      type="primary"
-                      secondary
-                      :disabled="disabled"
-                      @click="requestDirect('produceFriend', { hostGid: entry.gid })"
-                    >
-                      <template #icon>
-                        <span class="i-carbon-circle-dash" aria-hidden="true" />
-                      </template>
-                      帮忙生产
-                    </NButton>
                     <NButton
                       v-if="entry.detail.feedMachine"
                       size="small"

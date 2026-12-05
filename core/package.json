@@ -9,6 +9,7 @@
   "bin": "client.js",
   "scripts": {
     "prepare:dist": "node ../tools/clean-dist.cjs",
+    "inspect:cdn": "node ../tools/inspect-cdn.js",
     "start": "node client.js",
     "dev": "tsx client.ts",
     "build": "tsc --incremental false && tsc -p tsconfig.client.json --incremental false && node ../tools/record-build.cjs",

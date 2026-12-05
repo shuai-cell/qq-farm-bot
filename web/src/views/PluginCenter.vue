@@ -3,10 +3,9 @@ import { NButton } from 'naive-ui/es/button'
 import { storeToRefs } from 'pinia'
 import { computed, ref } from 'vue'
 import GiftCodeRedeem from '@/components/GiftCodeRedeem.vue'
-import ShareLinkProbe from '@/components/ShareLinkProbe.vue'
 import { useAccountStore } from '@/stores/account'
 
-type PluginId = 'gift-code' | 'share-link'
+type PluginId = 'gift-code'
 const accountStore = useAccountStore()
 const { currentAccountId } = storeToRefs(accountStore)
 const selectedPlugin = ref<PluginId | null>(null)
@@ -15,7 +14,6 @@ const accountLabel = computed(() => {
   return account?.name || account?.nick || (currentAccountId.value ? String(currentAccountId.value) : '未选择账号')
 })
 const accountRunning = computed(() => accountStore.currentAccount?.running === true)
-const detailTitle = computed(() => selectedPlugin.value === 'gift-code' ? '口令兑换' : '分享链接探测')
 </script>
 
 <template>
@@ -24,7 +22,7 @@ const detailTitle = computed(() => selectedPlugin.value === 'gift-code' ? '口�
       <div class="center-header__title">
         <span class="center-header__mark"><span class="i-carbon-application" aria-hidden="true" /></span>
         <div><span class="overline">农场工具箱</span><h1>插件中心</h1></div>
-        <span v-if="!selectedPlugin" class="plugin-count">2 个插件</span>
+        <span v-if="!selectedPlugin" class="plugin-count">1 个插件</span>
       </div>
       <div class="account-chip" :class="{ 'is-running': accountRunning }" :title="accountLabel">
         <span class="account-chip__dot" aria-hidden="true" />
@@ -58,29 +56,9 @@ const detailTitle = computed(() => selectedPlugin.value === 'gift-code' ? '口�
             </NButton>
           </footer>
         </article>
-        <article class="plugin-card plugin-card--share">
-          <div class="plugin-card__top">
-            <span class="plugin-card__icon"><span class="i-carbon-link" aria-hidden="true" /></span><span class="category-label">以薯换福</span>
-          </div>
-          <div class="plugin-card__content">
-            <div class="plugin-card__title">
-              <h3>QQ 小程序分享链接探测</h3>
-            </div><p>识别分享入口，从 Helper 会话读取当日好友铺子请求，查询行情并确认出售。</p>
-          </div>
-          <div class="capability-list" aria-label="插件能力">
-            <span><span class="i-carbon-search" aria-hidden="true" />本地链接识别</span><span><span class="i-carbon-store" aria-hidden="true" />铺子行情与出售</span>
-          </div>
-          <footer class="plugin-card__footer">
-            <span>凭据保护 · 成交前复核</span><NButton secondary @click="selectedPlugin = 'share-link'">
-              打开探测<template #icon>
-                <span class="i-carbon-arrow-right" />
-              </template>
-            </NButton>
-          </footer>
-        </article>
       </div>
       <div v-if="!currentAccountId || !accountRunning" class="directory-note" role="status">
-        <span class="i-carbon-information" aria-hidden="true" /><span>{{ !currentAccountId ? '先选择一个账号，即可提交兑换或查询好友铺子。' : '当前账号未运行。你可以浏览插件，启动账号后再提交操作。' }}</span>
+        <span class="i-carbon-information" aria-hidden="true" /><span>{{ !currentAccountId ? '先选择一个账号，即可提交兑换。' : '当前账号未运行。你可以浏览插件，启动账号后再提交操作。' }}</span>
       </div>
     </template>
 
@@ -89,10 +67,9 @@ const detailTitle = computed(() => selectedPlugin.value === 'gift-code' ? '口�
         <template #icon>
           <span class="i-carbon-arrow-left" />
         </template>插件列表
-      </NButton><span class="detail-toolbar__divider" /><span>{{ detailTitle }}</span>
+      </NButton><span class="detail-toolbar__divider" /><span>口令兑换</span>
     </nav>
     <GiftCodeRedeem v-show="selectedPlugin === 'gift-code'" :active="selectedPlugin === 'gift-code'" />
-    <ShareLinkProbe v-show="selectedPlugin === 'share-link'" :active="selectedPlugin === 'share-link'" />
   </section>
 </template>
 
@@ -232,10 +209,6 @@ const detailTitle = computed(() => selectedPlugin.value === 'gift-code' ? '口�
 .plugin-card--gift {
   --card-accent: var(--ui-primary);
   --card-soft: var(--ui-primary-soft);
-}
-.plugin-card--share {
-  --card-accent: var(--ui-blue);
-  --card-soft: var(--ui-blue-soft);
 }
 .plugin-card::before {
   position: absolute;

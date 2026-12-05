@@ -86,6 +86,15 @@ function mountSystemUpdateRoutes(app: Application, ctx: AdminContext): void {
             sendUpdateError(res, err);
         }
     });
+
+    app.put('/api/system/update/git-proxy-setting', authRequired, requireAdmin, async (req: Request, res: Response) => {
+        try {
+            const data = await systemUpdate.setSystemGitProxyEnabled(req.body?.gitProxyEnabled);
+            res.json({ ok: true, data });
+        } catch (err: any) {
+            sendUpdateError(res, err);
+        }
+    });
 }
 
 module.exports = { mountSystemUpdateRoutes };

@@ -85,14 +85,6 @@ export const menuRoutes: MenuItem[] = [
     meta: { requiresAdmin: true },
   },
   {
-    path: 'protocol-capture',
-    name: 'protocol-capture',
-    label: '协议采集',
-    icon: 'i-carbon-data-collection',
-    component: () => import('@/views/ProtocolCapture.vue'),
-    meta: { requiresAdmin: true },
-  },
-  {
     path: 'users',
     name: 'users',
     label: '用户管理',

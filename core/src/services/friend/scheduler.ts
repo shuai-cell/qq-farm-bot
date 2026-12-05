@@ -48,6 +48,7 @@ const {
 } = require('./visit-strategy');
 const { buildFriendVisitPlan } = require('./visit-plan');
 const { getFriendDogState, flushFriendPetCacheNow } = require('./pet-cache');
+const { getAutoFriendFarmSocialItemInventory } = require('../friend-interaction-items');
 
 // 延迟引用 pet-sync，它反向依赖本模块的 isFriendCheckRunning
 function petSyncRef(): any {
@@ -337,6 +338,21 @@ export async function checkFriends(options: CheckFriendsOptions = {}): Promise<b
             return false;
         }
 
+        let autoFarmSocialItemStacks: Map<number, any[]> | null = null;
+        if (isAutomationOn('friend_auto_place_social_items')) {
+            try {
+                const inventory = await getAutoFriendFarmSocialItemInventory();
+                if (inventory.items.length > 0) autoFarmSocialItemStacks = inventory.stacksByItemId;
+                else log('好友', '背包中没有可用的农场级特殊道具，本轮跳过自动放置', {
+                    module: 'friend', event: '特殊道具跳过', result: 'no_stock',
+                });
+            } catch (error: any) {
+                logWarn('好友', `读取农场级特殊道具库存失败，本轮跳过自动放置: ${error.message}`, {
+                    module: 'friend', event: '特殊道具库存读取失败', result: 'skip',
+                });
+            }
+        }
+
         const blacklist: Set<number> = new Set(getFriendBlacklist(accountId));
 
         // 经验满不帮时，本轮只帮当天缓存已确认是护主犬的好友；缓存没结论的交给每日宠物同步补齐。
@@ -359,7 +375,7 @@ export async function checkFriends(options: CheckFriendsOptions = {}): Promise<b
             maxBadOnlyVisits: MAX_BAD_ONLY_VISITS_PER_ROUND,
         });
 
-        const totalActions: any = { steal: 0, farming: 0, putBug: 0, putWeed: 0 };
+        const totalActions: any = { steal: 0, farming: 0, putBug: 0, putWeed: 0, socialItems: 0 };
 
         if (plan.skippedExpLimit > 0) {
             log('好友', `经验已达上限，本轮跳过 ${plan.skippedExpLimit} 位非护主犬好友（未进农场，其中 ${plan.skippedUnknownDog} 位宠物待同步）`, {
@@ -415,13 +431,19 @@ export async function checkFriends(options: CheckFriendsOptions = {}): Promise<b
                     const allowSteal = target.wantSteal && isAutomationOn('friend_steal');
                     const allowHelp = target.wantHelp && isAutomationOn('friend_help');
                     const allowBad = target.wantBad && isAutomationOn('friend_bad');
-                    if (!allowSteal && !allowHelp && !allowBad) return;
+                    const allowSocialItems = isAutomationOn('friend_auto_place_social_items')
+                        && !!autoFarmSocialItemStacks
+                        && [...autoFarmSocialItemStacks.values()].some(stacks => (
+                            Array.isArray(stacks) && stacks.some((stack: any) => Number(stack?.remaining) > 0)
+                        ));
+                    if (!allowSteal && !allowHelp && !allowBad && !allowSocialItems) return;
                     if (allowSteal) attemptedStealVisit = true;
                     await visitFriend(target, totalActions, state.gid, state.accountId, {
                         allowSteal,
                         allowHelp,
                         allowBad,
                         ignoreExpLimit,
+                        autoFarmSocialItemStacks: allowSocialItems ? autoFarmSocialItemStacks : null,
                     });
                 }, { detached: true });
             } catch (e: any) {
@@ -460,6 +482,7 @@ export async function checkFriends(options: CheckFriendsOptions = {}): Promise<b
         if (totalActions.farming > 0) summary.push(`一键务农${totalActions.farming}`);
         if (totalActions.putBug > 0) summary.push(`放虫${totalActions.putBug}`);
         if (totalActions.putWeed > 0) summary.push(`放草${totalActions.putWeed}`);
+        if (totalActions.socialItems > 0) summary.push(`特殊道具${totalActions.socialItems}`);
 
         const totalVisited: number = plan.visits.length;
         if (summary.length > 0) {

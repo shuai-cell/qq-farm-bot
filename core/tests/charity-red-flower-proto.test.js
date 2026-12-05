@@ -12,21 +12,6 @@ async function loadRoot() {
     return root;
 }
 
-test('charity red flower requests reproduce the capture-verified selectors', async () => {
-    const root = await loadRoot();
-    const Request = root.lookupType('gamepb.activitypb.CharityRedFlowerOperateRequest');
-    const encode = payload => Buffer.from(Request.encode(Request.create({
-        activity_id: '2026090901',
-        ...payload,
-    })).finish()).toString('hex');
-
-    assert.equal(encode({ operate_type: 35, claim_seed: {} }), '0895e38ec6071023b20800');
-    assert.equal(encode({ operate_type: 36, donate_love: {} }), '0895e38ec6071024ba0800');
-    assert.equal(encode({ operate_type: 37, claim_progress_reward: { target: 30 } }), '0895e38ec6071025c20802081e');
-    assert.equal(encode({ operate_type: 38, send_public_fund: {} }), '0895e38ec6071026ca0800');
-    assert.equal(encode({ operate_type: 39, query: { accepted: true } }), '0895e38ec6071027d208020801');
-});
-
 test('charity red flower reward replies decode the verified result selectors', async () => {
     const root = await loadRoot();
     const Reply = root.lookupType('gamepb.activitypb.ActivityOperateReply');

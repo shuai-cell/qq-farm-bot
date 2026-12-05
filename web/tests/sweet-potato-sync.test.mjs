@@ -156,6 +156,35 @@ test('successful exchange fetches authoritative post-exchange catalog before res
   assert.equal(store.catalogStale, false)
 })
 
+test('catalog server exchangeable=false survives refresh and blocks exchange with remaining stock', async t => {
+  let posts = 0
+  const goods = [{ ...entry('5'), exchangeable: false }]
+  const { store } = makeStore(t, {
+    get: async url => url.endsWith('/catalog') ? ok({ goods, balance: '35000' }) : ok(snapshot(goods)),
+    post: async () => { posts++; return ok({ success: true }) },
+  })
+  await store.refresh('a')
+  await store.loadCatalog()
+  assert.equal(store.catalog[0].remainingCount, '5')
+  assert.equal(store.catalog[0].exchangeable, false)
+  assert.equal(await store.operate('exchange', { index: 10, count: 1 }), false)
+  assert.equal(posts, 0)
+})
+
+test('exhausted inventory disables a second exchange after the successful write refresh', async t => {
+  let posts = 0
+  const { store } = makeStore(t, {
+    get: async url => url.endsWith('/catalog') ? ok({ goods: [stockEntry('50', '50')], balance: '100000' }) : ok(snapshot([stockEntry('50', '49')])),
+    post: async () => { posts++; return ok({ success: true, snapshot: snapshot([stockEntry('50', '50')]) }) },
+  })
+  await store.refresh('a')
+  assert.equal(await store.operate('exchange', { index: 10, count: 1 }), true)
+  assert.equal(store.catalog[0].remainingCount, '0')
+  assert.equal(store.catalog[0].exchangeable, false)
+  assert.equal(await store.operate('exchange', { index: 10, count: 1 }), false)
+  assert.equal(posts, 1)
+})
+
 test('failed exchange marks directory stale and prevents a second write until refresh', async t => {
   let fail = true
   let posts = 0

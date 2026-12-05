@@ -6,15 +6,31 @@
 
 | 脚本 | 用途 |
 | --- | --- |
+| [inspect-cdn.js](../tools/inspect-cdn.js) | 自动发现本机最新完整 QQEX 包，查询官方配置表及精确图片 URL |
 | `download-game-config.js` | 从微信小程序 CDN 定位、下载并校验游戏 JSON 配置 |
 | `download-game-images.js` | 根据游戏配置和 Cocos manifest 下载准确的 PNG 资源 |
 | `decode-latest-protocols.js` | 解码选定的 WebSocket 抓包并保留未知 protobuf 字段 |
 | `analyze-keepalive-capture.js` | 只输出非敏感的版本、心跳和 Gateway Token 形态统计 |
 | `decode-shop-protocols.js` | 解码神秘商人、商城列表、购买响应及相关通知 |
 | `audit-qingmei-flow.js` | 按时间顺序输出青梅活动抓包的精简审计记录 |
-| `download-captured-activity-assets.js` | 从 Helper 活动索引下载明确 URL 的素材并生成哈希清单 |
 
-所有命令均在仓库根目录执行。
+除特别说明外，所有命令均在仓库根目录执行。
+
+## 官方配置表与 CDN 图片调查
+
+[inspect-cdn.js](../tools/inspect-cdn.js) 默认从 `%APPDATA%\QQEX\miniapp\temps\miniapp_src` 中筛选结构完整的 QQ 农场包，按 `tsdk/tsdk.wasm` 修改时间选择来源。先将设置文件复制到系统临时目录，再定位官方 CDN；远程配置解码缓存也只写临时目录。
+
+```powershell
+# 以下命令从 core 目录执行
+npm run inspect:cdn -- --list-tables
+npm run inspect:cdn -- --table ItemInfo --id '20533,6011'
+npm run inspect:cdn -- --name '花椒'
+npm run inspect:cdn -- --path 'model/v4/Crop_1159_Seed'
+```
+
+`--source <已解包目录>` 可显式指定来源；`--name` 匹配 `name`、`effect_name` 和 `title`，精确结果优先。默认输出结构化配置记录、来源版本和可解析图片的 URL；仅在唯一命中且显式指定 `--download <文件>` 时下载 PNG。该工具不修改账号配置或官方源目录，页面使用的资源仍应经过校验后进入项目本地配置与素材目录。
+
+实际缺项补齐示例及验证结果见[2026-12-06 素材补齐记录](missing-crop-assets-20261206.md)。
 
 ## 游戏配置下载
 

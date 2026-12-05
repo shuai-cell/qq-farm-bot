@@ -49,6 +49,7 @@ const {
 } = require('./gid-manager');
 const { PROTECT_DOG_ID, getFriendDogState, getFriendDogId } = require('./pet-cache');
 const { getItemById, getItemImageById } = require('../../config/gameConfig');
+const { getFriendFarmSocialEvents, useFriendFarmSocialItemInSession } = require('../friend-interaction-items');
 
 // 延迟引用 scheduler 模块，避免循环依赖
 let _scheduler: any = null;
@@ -752,6 +753,8 @@ export interface VisitFriendOptions {
     allowHelp?: boolean;
     allowBad?: boolean;
     ignoreExpLimit?: boolean;
+    /** 仅在已规划的好友拜访中顺手使用；由本轮统一读取背包后提供。 */
+    autoFarmSocialItemStacks?: Map<number, any[]> | null;
 }
 
 /**
@@ -769,6 +772,14 @@ export async function visitFriend(
     const allowSteal: boolean = options.allowSteal !== false;
     const allowBad: boolean = options.allowBad !== false;
     const ignoreExpLimit: boolean = !!options.ignoreExpLimit;
+    const autoFarmSocialItemStacks: Map<number, any[]> | null = options.autoFarmSocialItemStacks instanceof Map
+        ? options.autoFarmSocialItemStacks
+        : null;
+    const autoFarmSocialItemsEnabled: boolean = !!isAutomationOn('friend_auto_place_social_items')
+        && !!autoFarmSocialItemStacks
+        && [...autoFarmSocialItemStacks.values()].some(stacks => (
+            Array.isArray(stacks) && stacks.some(stack => Number(stack?.remaining) > 0)
+        ));
 
     const stealEnabled: boolean = allowSteal && !!isAutomationOn('friend_steal');
     const badEnabled: boolean = allowBad && !!isAutomationOn('friend_bad');
@@ -785,7 +796,7 @@ export async function visitFriend(
         && !!isAutomationOn('friend_help')
         && !helpBlockedByExpLimit;
 
-    if (!stealEnabled && !badEnabled && !helpEnabled) {
+    if (!stealEnabled && !badEnabled && !helpEnabled && !autoFarmSocialItemsEnabled) {
         // 这一轮对这位好友无事可做：一个请求都不发
         return {
             acted: false,
@@ -794,10 +805,18 @@ export async function visitFriend(
         };
     }
 
+    let pushedFarmSocialEvents: any[] | null = null;
+    const captureTargetFarmSocialEvents = (events: any[], hostGid?: number): void => {
+        if (toNum(hostGid) !== toNum(gid) || !Array.isArray(events)) return;
+        pushedFarmSocialEvents = events;
+    };
+    if (autoFarmSocialItemsEnabled) networkEvents.on('farmSocialEventsChanged', captureTargetFarmSocialEvents);
+
     let enterReply: any;
     try {
         enterReply = await enterFriendFarm(gid);
     } catch (e: any) {
+        if (autoFarmSocialItemsEnabled) networkEvents.removeListener('farmSocialEventsChanged', captureTargetFarmSocialEvents);
         // 连接异常交给整轮巡查处理，不能当作单个好友失败后继续扫名单。
         if (isGatewayYieldError(e) || String(e.message).includes('stage=pending')) throw e;
         const handled: { handled: boolean; kind: string } = handleFriendAccessError(gid, name, e);
@@ -811,16 +830,57 @@ export async function visitFriend(
     }
 
     try {
-        const lands: any[] = enterReply.lands || [];
-        if (lands.length === 0) {
-            return { acted: false, entered: true };
+        const lands: any[] = Array.isArray(enterReply?.lands) ? enterReply.lands : [];
+        const actions: string[] = [];
+
+        if (autoFarmSocialItemsEnabled && autoFarmSocialItemStacks) {
+            // EnterReply 的本地 schema 尚无已确认的 social_events 字段；只信任目标农场推送或独立 AllLands 查询。
+            let existingEvents: any[] | null = pushedFarmSocialEvents;
+            if (!Array.isArray(existingEvents)) {
+                try {
+                    existingEvents = await getFriendFarmSocialEvents(gid);
+                } catch (error: any) {
+                    logWarn('好友', `${name}农场社交事件状态未知，本轮跳过特殊道具放置: ${error.message}`, {
+                        module: 'friend', event: '特殊道具状态未知', result: 'skip', friendName: name, friendGid: gid,
+                    });
+                }
+            }
+            // 查询期间若收到该好友农场更新推送，采用时间上更晚的完整事件列表。
+            if (Array.isArray(pushedFarmSocialEvents)) existingEvents = pushedFarmSocialEvents;
+            if (Array.isArray(existingEvents)) {
+                for (const [itemId, stacks] of autoFarmSocialItemStacks) {
+                    if (!Array.isArray(stacks) || !stacks.some(stack => Number(stack?.remaining) > 0)) continue;
+                    try {
+                        const result: any = await useFriendFarmSocialItemInSession(gid, itemId, stacks, existingEvents);
+                        if (result.status === 'placed') {
+                            actions.push(`放置${result.itemName}`);
+                            if (totalActions) totalActions.socialItems = (Number(totalActions.socialItems) || 0) + result.consumedCount;
+                            existingEvents.push({ item_id: itemId, visitor_gid: myGid });
+                        } else if (result.status === 'already_present') {
+                            log('好友', `${name}农场已有${result.itemName}，跳过自动放置`, {
+                                module: 'friend', event: '特殊道具跳过', result: 'skip', friendName: name, friendGid: gid, itemId,
+                            });
+                        } else if (result.status === 'unconfirmed') {
+                            for (const stack of stacks) stack.remaining = 0;
+                            logWarn('好友', `${name}农场${result.itemName}使用回包未确认消耗，本轮停止继续使用该道具`, {
+                                module: 'friend', event: '特殊道具结果待确认', friendName: name, friendGid: gid, itemId,
+                            });
+                        }
+                    } catch (error: any) {
+                        if (isGatewayYieldError(error) || String(error?.message || '').includes('stage=pending')) throw error;
+                        for (const stack of stacks) stack.remaining = 0;
+                        logWarn('好友', `${name}农场${getItemById(itemId)?.name || `道具${itemId}`}放置失败，本轮停止重试该道具: ${error.message}`, {
+                            module: 'friend', event: '特殊道具放置失败', friendName: name, friendGid: gid, itemId,
+                        });
+                    }
+                }
+            }
         }
 
         const plantBlacklist: number[] = getPlantBlacklist(accountId);
         const status: AnalyzeResult = analyzeFriendLands(lands, myGid, name, { plantBlacklist });
 
-        // 执行操作
-        const actions: string[] = [];
+        // 土地为空时仍可完成农场级社交道具处理；土地操作本身自然会跳过空数组。
 
         // 1. 帮助操作 (除草/除虫/浇水)
         const protectDogBypass: boolean = protectDogBypassEnabled && canBypassHelpExpLimitForProtectDog(enterReply);
@@ -918,6 +978,7 @@ export async function visitFriend(
         if (handleFriendAccessError(gid, name, error, true).handled) return { acted: false, entered: true };
         throw error;
     } finally {
+        if (autoFarmSocialItemsEnabled) networkEvents.removeListener('farmSocialEventsChanged', captureTargetFarmSocialEvents);
         await leaveFriendFarm(gid);
     }
 }

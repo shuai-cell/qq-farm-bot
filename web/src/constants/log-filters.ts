@@ -47,7 +47,7 @@ export const SUBMODULE_BY_TAG: Record<string, string> = {
 }
 export const SUBMODULE_EVENTS: Record<string, string[]> = {
   'farm:land': ['farm_cycle', 'plant_seed', '土地推送通知', '种植种子', '农场循环', '铲除植物', '收获后状态分类'],
-  'ranch:friend': ['ranch_cleanFriend', 'ranch_steal', 'ranch_produceFriend', '好友牧场清理', '牧场产物偷取'],
+  'ranch:friend': ['ranch_cleanFriend', 'ranch_steal', '好友牧场清理', '牧场产物偷取'],
   'ranch:warehouse': ['ranch_sell', 'ranch_feed', '出售牧场产物', '牧场罐头喂养'],
 }
 
@@ -90,7 +90,6 @@ export const LOG_EVENTS: LogFilterOption[] = [
   { label: '补充牧草', value: 'ranch_addGrass' },
   { label: '填充罐头', value: 'ranch_useCan' },
   { label: '牧场罐头喂养', value: 'ranch_feed' },
-  { label: '牧场生产', value: 'ranch_produce' },
   { label: '牧场收获', value: 'ranch_harvest' },
   { label: '出售牧场产物', value: 'ranch_sell' },
   { label: '清理牧场', value: 'ranch_clean' },
@@ -101,10 +100,8 @@ export const LOG_EVENTS: LogFilterOption[] = [
   { label: '牧场成长任务', value: 'ranch_reportEntry' },
   { label: '牧场集市兑换', value: 'ranch_exchange' },
   { label: '牧场图鉴奖励', value: 'ranch_claimIllustrated' },
-  { label: '牧场每日分享', value: 'ranch_claimDailyShare' },
   { label: '购买牧场罐头', value: 'ranch_buyCan' },
   { label: '牧场产物偷取', value: 'ranch_steal' },
-  { label: '帮好友生产', value: 'ranch_produceFriend' },
   { label: '抚摸好友动物', value: 'ranch_stroke' },
   { label: '放生动物', value: 'ranch_release' },
   { label: '放蚊子', value: 'ranch_putMosquito' },
@@ -113,7 +110,6 @@ export const LOG_EVENTS: LogFilterOption[] = [
   { label: '离开好友牧场', value: 'ranch_friend_leave' },
   { label: '恢复场景', value: 'ranch_scene_restore' },
   { label: '牧场任务', value: 'ranch_task_claim' },
-  { label: '牧场分享礼包', value: 'ranch_daily_share' },
   { label: '牧场每日福利', value: 'ranch_daily_benefit' },
 ]
 

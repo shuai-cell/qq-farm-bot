@@ -27,6 +27,7 @@ export interface AutomationConfig extends RanchAutomationConfig {
   friend_steal: boolean;
   friend_help: boolean;
   friend_bad: boolean;
+  friend_auto_place_social_items: boolean;
   friend_help_protect_dog_ignore_exp_limit: boolean;
   task: boolean;
   fertilizer_gift: boolean;

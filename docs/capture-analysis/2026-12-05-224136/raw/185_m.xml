@@ -1,0 +1,226 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Session SID="185" ui-shared-id="185" BitFlags="40819" ServerCertificatePolicyErrors="None">
+  <SessionTimers Version="2.0" ClientConnected="2026-12-05T22:39:36.2006975+08:00" ClientBeginRequest="2026-12-05T22:39:36.3080174+08:00" GotRequestHeaders="2026-12-05T22:39:36.3080713+08:00" ClientDoneRequest="2026-12-05T22:39:36.3080732+08:00" GatewayTime="0" DNSTime="0" TCPConnectTime="0" ServerConnected="2026-12-05T22:39:36.2024317+08:00" TunnelOpenedOn="2026-12-05T22:39:36.4387144+08:00" CertificateRetreivedOn="2026-12-05T22:39:36.2298675+08:00" ClientHandshakeEstablished="2026-12-05T22:39:36.2411716+08:00" ServerHandshakeEstablished="2026-12-05T22:39:36.3063954+08:00" ConnectionEstablishedOn="2026-12-05T22:39:36.2024327+08:00" FiddlerBeginRequest="2026-12-05T22:39:36.308199+08:00" ServerGotRequest="2026-12-05T22:39:36.3083199+08:00" ServerBeginResponse="2026-12-05T22:39:36.4378478+08:00" GotResponseHeaders="2026-12-05T22:39:36.4379024+08:00" ServerDoneResponse="2026-12-05T22:39:36.438053+08:00" ClientBeginResponse="2026-12-05T22:39:36.4381463+08:00" ClientDoneResponse="2026-12-05T22:39:36.4383141+08:00" TunnelClosedOn="2026-12-05T22:41:41.6074166+08:00" RequestHeadersSize="698" RequestBodySize="0" ResponseHeadersSize="166" ResponseBodySize="0" TrailersSize="0">
+    <MessageTransferTimings>
+      <Inbound>
+        <Message ReceivedOn="2026-12-05T22:39:36.4856361+08:00" TransferredOn="2026-12-05T22:39:36.4857362+08:00" Size="56" />
+        <Message ReceivedOn="2026-12-05T22:39:36.4858572+08:00" TransferredOn="2026-12-05T22:39:36.4859136+08:00" Size="56" />
+        <Message ReceivedOn="2026-12-05T22:39:36.485948+08:00" TransferredOn="2026-12-05T22:39:36.4860328+08:00" Size="652" />
+        <Message ReceivedOn="2026-12-05T22:39:36.4860733+08:00" TransferredOn="2026-12-05T22:39:36.4861383+08:00" Size="44" />
+        <Message ReceivedOn="2026-12-05T22:39:36.4861831+08:00" TransferredOn="2026-12-05T22:39:36.4862485+08:00" Size="60" />
+        <Message ReceivedOn="2026-12-05T22:39:36.4862905+08:00" TransferredOn="2026-12-05T22:39:36.486394+08:00" Size="460" />
+        <Message ReceivedOn="2026-12-05T22:39:36.517522+08:00" TransferredOn="2026-12-05T22:39:36.5176383+08:00" Size="107" />
+        <Message ReceivedOn="2026-12-05T22:39:36.5177795+08:00" TransferredOn="2026-12-05T22:39:36.5178635+08:00" Size="135" />
+        <Message ReceivedOn="2026-12-05T22:39:36.5179121+08:00" TransferredOn="2026-12-05T22:39:36.5179906+08:00" Size="110" />
+        <Message ReceivedOn="2026-12-05T22:39:36.5898399+08:00" TransferredOn="2026-12-05T22:39:36.5899486+08:00" Size="40" />
+        <Message ReceivedOn="2026-12-05T22:39:36.6234143+08:00" TransferredOn="2026-12-05T22:39:36.6235245+08:00" Size="267" />
+        <Message ReceivedOn="2026-12-05T22:39:36.7369877+08:00" TransferredOn="2026-12-05T22:39:36.7371752+08:00" Size="1532" />
+        <Message ReceivedOn="2026-12-05T22:39:37.3970909+08:00" TransferredOn="2026-12-05T22:39:37.3973129+08:00" Size="5674" />
+        <Message ReceivedOn="2026-12-05T22:39:37.3978291+08:00" TransferredOn="2026-12-05T22:39:37.3980279+08:00" Size="4263" />
+        <Message ReceivedOn="2026-12-05T22:39:37.3981103+08:00" TransferredOn="2026-12-05T22:39:37.3981742+08:00" Size="336" />
+        <Message ReceivedOn="2026-12-05T22:39:37.4104013+08:00" TransferredOn="2026-12-05T22:39:37.410516+08:00" Size="115" />
+        <Message ReceivedOn="2026-12-05T22:39:37.4106309+08:00" TransferredOn="2026-12-05T22:39:37.4107504+08:00" Size="649" />
+        <Message ReceivedOn="2026-12-05T22:39:37.4107954+08:00" TransferredOn="2026-12-05T22:39:37.4108733+08:00" Size="176" />
+        <Message ReceivedOn="2026-12-05T22:39:37.4109204+08:00" TransferredOn="2026-12-05T22:39:37.4109903+08:00" Size="119" />
+        <Message ReceivedOn="2026-12-05T22:39:37.4110293+08:00" TransferredOn="2026-12-05T22:39:37.4111041+08:00" Size="172" />
+        <Message ReceivedOn="2026-12-05T22:39:37.4111472+08:00" TransferredOn="2026-12-05T22:39:37.4112137+08:00" Size="98" />
+        <Message ReceivedOn="2026-12-05T22:39:37.4112513+08:00" TransferredOn="2026-12-05T22:39:37.4113389+08:00" Size="667" />
+        <Message ReceivedOn="2026-12-05T22:39:37.5315692+08:00" TransferredOn="2026-12-05T22:39:37.5316625+08:00" Size="103" />
+        <Message ReceivedOn="2026-12-05T22:39:37.5317698+08:00" TransferredOn="2026-12-05T22:39:37.5318237+08:00" Size="114" />
+        <Message ReceivedOn="2026-12-05T22:39:37.5318542+08:00" TransferredOn="2026-12-05T22:39:37.5319117+08:00" Size="224" />
+        <Message ReceivedOn="2026-12-05T22:39:37.5319416+08:00" TransferredOn="2026-12-05T22:39:37.5319991+08:00" Size="117" />
+        <Message ReceivedOn="2026-12-05T22:39:37.5320398+08:00" TransferredOn="2026-12-05T22:39:37.5321105+08:00" Size="124" />
+        <Message ReceivedOn="2026-12-05T22:39:37.5325232+08:00" TransferredOn="2026-12-05T22:39:37.5325822+08:00" Size="124" />
+        <Message ReceivedOn="2026-12-05T22:39:37.5486516+08:00" TransferredOn="2026-12-05T22:39:37.5487535+08:00" Size="328" />
+        <Message ReceivedOn="2026-12-05T22:39:37.5822144+08:00" TransferredOn="2026-12-05T22:39:37.5823001+08:00" Size="59" />
+        <Message ReceivedOn="2026-12-05T22:39:37.5824185+08:00" TransferredOn="2026-12-05T22:39:37.5824768+08:00" Size="98" />
+        <Message ReceivedOn="2026-12-05T22:39:37.6289332+08:00" TransferredOn="2026-12-05T22:39:37.6290626+08:00" Size="238" />
+        <Message ReceivedOn="2026-12-05T22:39:37.6291903+08:00" TransferredOn="2026-12-05T22:39:37.6292627+08:00" Size="113" />
+        <Message ReceivedOn="2026-12-05T22:39:37.6293048+08:00" TransferredOn="2026-12-05T22:39:37.6293751+08:00" Size="100" />
+        <Message ReceivedOn="2026-12-05T22:39:37.6438241+08:00" TransferredOn="2026-12-05T22:39:37.6439318+08:00" Size="497" />
+        <Message ReceivedOn="2026-12-05T22:39:37.6440305+08:00" TransferredOn="2026-12-05T22:39:37.6440844+08:00" Size="111" />
+        <Message ReceivedOn="2026-12-05T22:39:37.6620191+08:00" TransferredOn="2026-12-05T22:39:37.662111+08:00" Size="271" />
+        <Message ReceivedOn="2026-12-05T22:39:37.6622163+08:00" TransferredOn="2026-12-05T22:39:37.6623855+08:00" Size="189" />
+        <Message ReceivedOn="2026-12-05T22:39:37.903012+08:00" TransferredOn="2026-12-05T22:39:37.9031256+08:00" Size="117" />
+        <Message ReceivedOn="2026-12-05T22:39:37.9238128+08:00" TransferredOn="2026-12-05T22:39:37.9239341+08:00" Size="182" />
+        <Message ReceivedOn="2026-12-05T22:39:37.9240553+08:00" TransferredOn="2026-12-05T22:39:37.9241431+08:00" Size="128" />
+        <Message ReceivedOn="2026-12-05T22:39:37.9410755+08:00" TransferredOn="2026-12-05T22:39:37.9413089+08:00" Size="6526" />
+        <Message ReceivedOn="2026-12-05T22:39:37.9711718+08:00" TransferredOn="2026-12-05T22:39:37.9713271+08:00" Size="1018" />
+        <Message ReceivedOn="2026-12-05T22:39:40.7406745+08:00" TransferredOn="2026-12-05T22:39:40.7407681+08:00" Size="91" />
+        <Message ReceivedOn="2026-12-05T22:39:40.7408697+08:00" TransferredOn="2026-12-05T22:39:40.7409375+08:00" Size="328" />
+        <Message ReceivedOn="2026-12-05T22:39:40.74149+08:00" TransferredOn="2026-12-05T22:39:40.7415718+08:00" Size="497" />
+        <Message ReceivedOn="2026-12-05T22:39:40.7416161+08:00" TransferredOn="2026-12-05T22:39:40.741704+08:00" Size="740" />
+        <Message ReceivedOn="2026-12-05T22:39:40.7417358+08:00" TransferredOn="2026-12-05T22:39:40.7417887+08:00" Size="174" />
+        <Message ReceivedOn="2026-12-05T22:39:40.7431247+08:00" TransferredOn="2026-12-05T22:39:40.7431909+08:00" Size="117" />
+        <Message ReceivedOn="2026-12-05T22:39:40.7432557+08:00" TransferredOn="2026-12-05T22:39:40.7433198+08:00" Size="318" />
+        <Message ReceivedOn="2026-12-05T22:39:40.745935+08:00" TransferredOn="2026-12-05T22:39:40.7460756+08:00" Size="667" />
+        <Message ReceivedOn="2026-12-05T22:39:40.7714196+08:00" TransferredOn="2026-12-05T22:39:40.771519+08:00" Size="319" />
+        <Message ReceivedOn="2026-12-05T22:39:40.7716188+08:00" TransferredOn="2026-12-05T22:39:40.7717307+08:00" Size="2555" />
+        <Message ReceivedOn="2026-12-05T22:39:40.7733091+08:00" TransferredOn="2026-12-05T22:39:40.7735349+08:00" Size="2960" />
+        <Message ReceivedOn="2026-12-05T22:39:40.8026666+08:00" TransferredOn="2026-12-05T22:39:40.8027965+08:00" Size="267" />
+        <Message ReceivedOn="2026-12-05T22:39:41.5455958+08:00" TransferredOn="2026-12-05T22:39:41.545707+08:00" Size="90" />
+        <Message ReceivedOn="2026-12-05T22:39:43.281753+08:00" TransferredOn="2026-12-05T22:39:43.281967+08:00" Size="1620" />
+        <Message ReceivedOn="2026-12-05T22:39:43.290034+08:00" TransferredOn="2026-12-05T22:39:43.2902416+08:00" Size="1638" />
+        <Message ReceivedOn="2026-12-05T22:39:44.7858683+08:00" TransferredOn="2026-12-05T22:39:44.7861725+08:00" Size="1674" />
+        <Message ReceivedOn="2026-12-05T22:39:46.0160388+08:00" TransferredOn="2026-12-05T22:39:46.0161843+08:00" Size="109" />
+        <Message ReceivedOn="2026-12-05T22:39:51.5581467+08:00" TransferredOn="2026-12-05T22:39:51.5583753+08:00" Size="1177" />
+        <Message ReceivedOn="2026-12-05T22:39:54.4545991+08:00" TransferredOn="2026-12-05T22:39:54.4548258+08:00" Size="1560" />
+        <Message ReceivedOn="2026-12-05T22:39:54.4551799+08:00" TransferredOn="2026-12-05T22:39:54.4552878+08:00" Size="144" />
+        <Message ReceivedOn="2026-12-05T22:39:56.5583959+08:00" TransferredOn="2026-12-05T22:39:56.5585632+08:00" Size="90" />
+        <Message ReceivedOn="2026-12-05T22:40:01.5451913+08:00" TransferredOn="2026-12-05T22:40:01.5453081+08:00" Size="90" />
+        <Message ReceivedOn="2026-12-05T22:40:01.7413574+08:00" TransferredOn="2026-12-05T22:40:01.7414513+08:00" Size="132" />
+        <Message ReceivedOn="2026-12-05T22:40:06.5373879+08:00" TransferredOn="2026-12-05T22:40:06.5375436+08:00" Size="90" />
+        <Message ReceivedOn="2026-12-05T22:40:11.5587426+08:00" TransferredOn="2026-12-05T22:40:11.5589003+08:00" Size="90" />
+        <Message ReceivedOn="2026-12-05T22:40:16.048034+08:00" TransferredOn="2026-12-05T22:40:16.0481252+08:00" Size="109" />
+        <Message ReceivedOn="2026-12-05T22:40:16.5533884+08:00" TransferredOn="2026-12-05T22:40:16.5534693+08:00" Size="90" />
+        <Message ReceivedOn="2026-12-05T22:40:26.5412871+08:00" TransferredOn="2026-12-05T22:40:26.5414243+08:00" Size="90" />
+        <Message ReceivedOn="2026-12-05T22:40:26.7474463+08:00" TransferredOn="2026-12-05T22:40:26.747537+08:00" Size="132" />
+        <Message ReceivedOn="2026-12-05T22:40:31.5415024+08:00" TransferredOn="2026-12-05T22:40:31.5416024+08:00" Size="90" />
+        <Message ReceivedOn="2026-12-05T22:40:36.5558186+08:00" TransferredOn="2026-12-05T22:40:36.5559253+08:00" Size="90" />
+        <Message ReceivedOn="2026-12-05T22:40:51.7581381+08:00" TransferredOn="2026-12-05T22:40:51.7582231+08:00" Size="132" />
+        <Message ReceivedOn="2026-12-05T22:40:56.5616539+08:00" TransferredOn="2026-12-05T22:40:56.5617678+08:00" Size="90" />
+        <Message ReceivedOn="2026-12-05T22:41:16.756345+08:00" TransferredOn="2026-12-05T22:41:16.7564659+08:00" Size="132" />
+        <Message ReceivedOn="2026-12-05T22:41:21.5481084+08:00" TransferredOn="2026-12-05T22:41:21.5482202+08:00" Size="90" />
+        <Message ReceivedOn="2026-12-05T22:41:41.5520284+08:00" TransferredOn="2026-12-05T22:41:41.5521188+08:00" Size="90" />
+      </Inbound>
+      <Outbound>
+        <Message SentOn="2026-12-05T22:39:36.4600311+08:00" DeliveredOn="2026-12-05T22:39:36.4601586+08:00" Size="317" />
+        <Message SentOn="2026-12-05T22:39:36.5017828+08:00" DeliveredOn="2026-12-05T22:39:36.5018845+08:00" Size="180" />
+        <Message SentOn="2026-12-05T22:39:36.5021783+08:00" DeliveredOn="2026-12-05T22:39:36.5022488+08:00" Size="126" />
+        <Message SentOn="2026-12-05T22:39:36.5050488+08:00" DeliveredOn="2026-12-05T22:39:36.5051516+08:00" Size="145" />
+        <Message SentOn="2026-12-05T22:39:36.6086112+08:00" DeliveredOn="2026-12-05T22:39:36.6087216+08:00" Size="217" />
+        <Message SentOn="2026-12-05T22:39:36.7187795+08:00" DeliveredOn="2026-12-05T22:39:36.7189129+08:00" Size="187" />
+        <Message SentOn="2026-12-05T22:39:37.3614381+08:00" DeliveredOn="2026-12-05T22:39:37.3615579+08:00" Size="196" />
+        <Message SentOn="2026-12-05T22:39:37.3728295+08:00" DeliveredOn="2026-12-05T22:39:37.3729386+08:00" Size="165" />
+        <Message SentOn="2026-12-05T22:39:37.3731286+08:00" DeliveredOn="2026-12-05T22:39:37.3732039+08:00" Size="164" />
+        <Message SentOn="2026-12-05T22:39:37.3735907+08:00" DeliveredOn="2026-12-05T22:39:37.3736881+08:00" Size="173" />
+        <Message SentOn="2026-12-05T22:39:37.3738419+08:00" DeliveredOn="2026-12-05T22:39:37.3739039+08:00" Size="131" />
+        <Message SentOn="2026-12-05T22:39:37.3740941+08:00" DeliveredOn="2026-12-05T22:39:37.3741567+08:00" Size="154" />
+        <Message SentOn="2026-12-05T22:39:37.3744754+08:00" DeliveredOn="2026-12-05T22:39:37.3745507+08:00" Size="163" />
+        <Message SentOn="2026-12-05T22:39:37.3758174+08:00" DeliveredOn="2026-12-05T22:39:37.375914+08:00" Size="169" />
+        <Message SentOn="2026-12-05T22:39:37.3760089+08:00" DeliveredOn="2026-12-05T22:39:37.3760681+08:00" Size="143" />
+        <Message SentOn="2026-12-05T22:39:37.3778619+08:00" DeliveredOn="2026-12-05T22:39:37.3779612+08:00" Size="172" />
+        <Message SentOn="2026-12-05T22:39:37.3802665+08:00" DeliveredOn="2026-12-05T22:39:37.3803605+08:00" Size="180" />
+        <Message SentOn="2026-12-05T22:39:37.3805379+08:00" DeliveredOn="2026-12-05T22:39:37.3806091+08:00" Size="144" />
+        <Message SentOn="2026-12-05T22:39:37.3807937+08:00" DeliveredOn="2026-12-05T22:39:37.380854+08:00" Size="148" />
+        <Message SentOn="2026-12-05T22:39:37.3826258+08:00" DeliveredOn="2026-12-05T22:39:37.3826932+08:00" Size="192" />
+        <Message SentOn="2026-12-05T22:39:37.3828514+08:00" DeliveredOn="2026-12-05T22:39:37.382941+08:00" Size="200" />
+        <Message SentOn="2026-12-05T22:39:37.3831068+08:00" DeliveredOn="2026-12-05T22:39:37.383174+08:00" Size="186" />
+        <Message SentOn="2026-12-05T22:39:37.5348025+08:00" DeliveredOn="2026-12-05T22:39:37.5348725+08:00" Size="147" />
+        <Message SentOn="2026-12-05T22:39:37.5567259+08:00" DeliveredOn="2026-12-05T22:39:37.5568497+08:00" Size="162" />
+        <Message SentOn="2026-12-05T22:39:37.6067464+08:00" DeliveredOn="2026-12-05T22:39:37.6068695+08:00" Size="182" />
+        <Message SentOn="2026-12-05T22:39:37.6070391+08:00" DeliveredOn="2026-12-05T22:39:37.6071564+08:00" Size="153" />
+        <Message SentOn="2026-12-05T22:39:37.6072525+08:00" DeliveredOn="2026-12-05T22:39:37.6073354+08:00" Size="172" />
+        <Message SentOn="2026-12-05T22:39:37.6302881+08:00" DeliveredOn="2026-12-05T22:39:37.6303611+08:00" Size="169" />
+        <Message SentOn="2026-12-05T22:39:37.6309608+08:00" DeliveredOn="2026-12-05T22:39:37.6310304+08:00" Size="162" />
+        <Message SentOn="2026-12-05T22:39:37.6494222+08:00" DeliveredOn="2026-12-05T22:39:37.6495187+08:00" Size="169" />
+        <Message SentOn="2026-12-05T22:39:37.6496331+08:00" DeliveredOn="2026-12-05T22:39:37.6496954+08:00" Size="143" />
+        <Message SentOn="2026-12-05T22:39:37.8803367+08:00" DeliveredOn="2026-12-05T22:39:37.8804461+08:00" Size="139" />
+        <Message SentOn="2026-12-05T22:39:37.907022+08:00" DeliveredOn="2026-12-05T22:39:37.9071416+08:00" Size="241" />
+        <Message SentOn="2026-12-05T22:39:37.9079112+08:00" DeliveredOn="2026-12-05T22:39:37.9080444+08:00" Size="1678" />
+        <Message SentOn="2026-12-05T22:39:37.9513249+08:00" DeliveredOn="2026-12-05T22:39:37.9514696+08:00" Size="1081" />
+        <Message SentOn="2026-12-05T22:39:40.7041662+08:00" DeliveredOn="2026-12-05T22:39:40.7042723+08:00" Size="169" />
+        <Message SentOn="2026-12-05T22:39:40.7110215+08:00" DeliveredOn="2026-12-05T22:39:40.7113287+08:00" Size="138" />
+        <Message SentOn="2026-12-05T22:39:40.711612+08:00" DeliveredOn="2026-12-05T22:39:40.7117289+08:00" Size="175" />
+        <Message SentOn="2026-12-05T22:39:40.7118258+08:00" DeliveredOn="2026-12-05T22:39:40.7119389+08:00" Size="122" />
+        <Message SentOn="2026-12-05T22:39:40.7120271+08:00" DeliveredOn="2026-12-05T22:39:40.7121047+08:00" Size="120" />
+        <Message SentOn="2026-12-05T22:39:40.7121947+08:00" DeliveredOn="2026-12-05T22:39:40.7122692+08:00" Size="138" />
+        <Message SentOn="2026-12-05T22:39:40.7123558+08:00" DeliveredOn="2026-12-05T22:39:40.7124284+08:00" Size="152" />
+        <Message SentOn="2026-12-05T22:39:40.7134795+08:00" DeliveredOn="2026-12-05T22:39:40.7135568+08:00" Size="158" />
+        <Message SentOn="2026-12-05T22:39:40.7141803+08:00" DeliveredOn="2026-12-05T22:39:40.7142473+08:00" Size="195" />
+        <Message SentOn="2026-12-05T22:39:40.7144632+08:00" DeliveredOn="2026-12-05T22:39:40.7145205+08:00" Size="118" />
+        <Message SentOn="2026-12-05T22:39:40.715026+08:00" DeliveredOn="2026-12-05T22:39:40.715092+08:00" Size="190" />
+        <Message SentOn="2026-12-05T22:39:40.7834979+08:00" DeliveredOn="2026-12-05T22:39:40.7836393+08:00" Size="148" />
+        <Message SentOn="2026-12-05T22:39:41.5063576+08:00" DeliveredOn="2026-12-05T22:39:41.5064943+08:00" Size="414" />
+        <Message SentOn="2026-12-05T22:39:43.2473345+08:00" DeliveredOn="2026-12-05T22:39:43.247457+08:00" Size="179" />
+        <Message SentOn="2026-12-05T22:39:43.271746+08:00" DeliveredOn="2026-12-05T22:39:43.2718717+08:00" Size="180" />
+        <Message SentOn="2026-12-05T22:39:44.7657686+08:00" DeliveredOn="2026-12-05T22:39:44.765873+08:00" Size="158" />
+        <Message SentOn="2026-12-05T22:39:46.0009386+08:00" DeliveredOn="2026-12-05T22:39:46.0011633+08:00" Size="932" />
+        <Message SentOn="2026-12-05T22:39:51.5076579+08:00" DeliveredOn="2026-12-05T22:39:51.5078293+08:00" Size="352" />
+        <Message SentOn="2026-12-05T22:39:54.4384441+08:00" DeliveredOn="2026-12-05T22:39:54.4385704+08:00" Size="142" />
+        <Message SentOn="2026-12-05T22:39:56.5095019+08:00" DeliveredOn="2026-12-05T22:39:56.5096002+08:00" Size="217" />
+        <Message SentOn="2026-12-05T22:40:01.5059358+08:00" DeliveredOn="2026-12-05T22:40:01.5060441+08:00" Size="326" />
+        <Message SentOn="2026-12-05T22:40:01.7190532+08:00" DeliveredOn="2026-12-05T22:40:01.7191741+08:00" Size="201" />
+        <Message SentOn="2026-12-05T22:40:06.5057818+08:00" DeliveredOn="2026-12-05T22:40:06.5059087+08:00" Size="221" />
+        <Message SentOn="2026-12-05T22:40:11.5056078+08:00" DeliveredOn="2026-12-05T22:40:11.5057156+08:00" Size="344" />
+        <Message SentOn="2026-12-05T22:40:16.0174815+08:00" DeliveredOn="2026-12-05T22:40:16.0176105+08:00" Size="256" />
+        <Message SentOn="2026-12-05T22:40:16.5054327+08:00" DeliveredOn="2026-12-05T22:40:16.5055689+08:00" Size="317" />
+        <Message SentOn="2026-12-05T22:40:26.5062814+08:00" DeliveredOn="2026-12-05T22:40:26.5063961+08:00" Size="376" />
+        <Message SentOn="2026-12-05T22:40:26.7188635+08:00" DeliveredOn="2026-12-05T22:40:26.7189669+08:00" Size="204" />
+        <Message SentOn="2026-12-05T22:40:31.5059137+08:00" DeliveredOn="2026-12-05T22:40:31.5060065+08:00" Size="192" />
+        <Message SentOn="2026-12-05T22:40:36.5059576+08:00" DeliveredOn="2026-12-05T22:40:36.5060952+08:00" Size="351" />
+        <Message SentOn="2026-12-05T22:40:51.7191732+08:00" DeliveredOn="2026-12-05T22:40:51.7193017+08:00" Size="175" />
+        <Message SentOn="2026-12-05T22:40:56.5058273+08:00" DeliveredOn="2026-12-05T22:40:56.5059212+08:00" Size="175" />
+        <Message SentOn="2026-12-05T22:41:16.7182217+08:00" DeliveredOn="2026-12-05T22:41:16.7183214+08:00" Size="194" />
+        <Message SentOn="2026-12-05T22:41:21.505816+08:00" DeliveredOn="2026-12-05T22:41:21.5059345+08:00" Size="198" />
+        <Message SentOn="2026-12-05T22:41:41.5057142+08:00" DeliveredOn="2026-12-05T22:41:41.5058261+08:00" Size="417" />
+      </Outbound>
+    </MessageTransferTimings>
+  </SessionTimers>
+  <PipeInfo CltReuse="true" Reused="true" Forwarded="true" />
+  <SessionFlags>
+    <SessionFlag N="x-clientport" V="4211" />
+    <SessionFlag N="x-hostip" V="127.0.0.1" />
+    <SessionFlag N="x-serversocket" V="REUSE ServerPipe#179" />
+    <SessionFlag N="https-client-ciphersuite" V="TLS_AES_256_GCM_SHA384" />
+    <SessionFlag N="https-server-protocolversion" V="Tls12" />
+    <SessionFlag N="x-responsebodytransferlength" V="0" />
+    <SessionFlag N="x-egressport" V="4212" />
+    <SessionFlag N="https-client-protocolversion" V="Tls13" />
+    <SessionFlag N="x-clientip" V="127.0.0.1" />
+    <SessionFlag N="x-processinfo" V="qq:5384" />
+  </SessionFlags>
+  <CertificateChainInfo>
+    <Certificate>
+      <CertificateInfo Key="serialnumber" Value="08A8B080C09F57B0BB7954DE59CBB12E" />
+      <CertificateInfo Key="subject" Value="CN=*.nqf.qq.com, O=Tencent Technology (Shenzhen) Company Limited, L=Shenzhen, S=Guangdong Province, C=CN" />
+      <CertificateInfo Key="notafter" Value="Sat, 16 Jan 2027 07:59:59 GMT" />
+      <CertificateInfo Key="publickeymodulus" Value="B83A79925ADFFA99F61009A373527DB5E36C100CDAACD6620518DB614BE5D7846F3CB1A6726F61DBC3ADBF76CB5CC4DC75E4EEDAEDC07C326E2770367614E5EB6D8A0353196D8BC26A1195D1BA91CF4745435B112306AF29545C71481B8AC0BCDCEF58B2C49CCBD1736886B6C80A5999D521D6C980DB3D58E54F6FD28EBBFFD181827C286F38A40F05470FE229F3AD204146938D0315F464BCBD283D9B13FE9CF13316412315C00393B6CD3E8B1AFDE316FCD5AD1F9B7701E1412932D84D2E7C0B0FFCC841D12F2D681A773D54A85568D460BD01D713626E1F98C277B124721C36630055436850D795168AC6538DFE741606A8DE186F94D4776223D44364A52B" />
+      <CertificateInfo Key="thumbprint" Value="4CA276410205DB67CBA567E4CFFB3642F7A73B20" />
+      <CertificateInfo Key="sha256thumbprint" Value="2CE4342C7791C354866F91C852E8AA18CB604EECAAB9C51782CD6306DA807446" />
+      <CertificateInfo Key="publickeysize" Value="2048" />
+      <CertificateInfo Key="publickeysignaturealgorithm" Value="RSA" />
+      <CertificateInfo Key="issuer" Value="CN=DigiCert Secure Site OV G2 TLS CN RSA4096 SHA256 2022 CA1, O=&quot;DigiCert, Inc.&quot;, C=US" />
+      <CertificateInfo Key="publickeyalgorithm" Value="RSA" />
+      <CertificateInfo Key="version" Value="3" />
+      <CertificateInfo Key="publickeyexponent" Value="010001" />
+      <CertificateInfo Key="extensions" Value="授权密钥标识符;2.5.29.35;False;KeyID=2b2316811b47898a907aece832d46c8e72f9ce25__split-extension__使用者密钥标识符;2.5.29.14;False;53ccc3c4119a5f4a5ec3070de20244f2249d72c2__split-extension__使用者可选名称;2.5.29.17;False;DNS Name=*.nqf.qq.com, DNS Name=nqf.qq.com__split-extension__证书策略;2.5.29.32;False;[1]Certificate Policy:Policy Identifier=2.23.140.1.2.2, [1,1]Policy Qualifier Info:Policy Qualifier Id=CPS, Qualifier:http://www.digicert.com/CPS__split-extension__密钥用法;2.5.29.15;True;Digital Signature, Key Encipherment (a0)__split-extension__增强型密钥用法;2.5.29.37;False;服务器身份验证 (1.3.6.1.5.5.7.3.1), 客户端身份验证 (1.3.6.1.5.5.7.3.2)__split-extension__CRL 分发点;2.5.29.31;False;[1]CRL Distribution Point: Distribution Point Name:Full Name:URL=http://crl.digicert.cn/DigiCertSecureSiteOVG2TLSCNRSA4096SHA2562022CA1.crl__split-extension__授权信息访问;1.3.6.1.5.5.7.1.1;False;[1]Authority Info Access: Access Method=联机证书状态协议 (1.3.6.1.5.5.7.48.1), Alternative Name=URL=http://ocsp.digicert.cn, [2]Authority Info Access: Access Method=证书颁发机构颁发者 (1.3.6.1.5.5.7.48.2), Alternative Name=URL=http://cacerts.digicert.cn/DigiCertSecureSiteOVG2TLSCNRSA4096SHA2562022CA1.crt__split-extension__基本约束;2.5.29.19;True;Subject Type=End Entity, Path Length Constraint=None__split-extension__SCT 列表;1.3.6.1.4.1.11129.2.4.2;False;v1, 4c63dc98e59c1dab88f61e8a3ddeae8fab44a3377b5f9b94c3fba19cfcc1be26, ‎2026‎年‎7‎月‎1‎日 15:34:24, SHA256, ECDSA, 304502201f0770521cd5eaa9b25b6e528441488fb712e3e3ed99538ecc868e69f77283a9022100999635c2e2f0c5503eb94e4a692a456169a8558e0be2ede36f7e099180320a1a, v1, d6d58da9d01753f36a4aa0c7574902afebc7dc2cd38cd9f764c80c89191e9f02, ‎2026‎年‎7‎月‎1‎日 15:34:24, SHA256, ECDSA, 3044022059239ba6ec5625dd13e03aa0c8e71573942d63687cac9b556ff7340d191fe49902203c6abab3f7d6c29d3a899f66791e08044116dfb2cffeb0504cc671039336cb28, v1, 1c9f682ce9faf0456950f81b968a87dddb3210d84ce6c8b2e382524ac4cf599f, ‎2026‎年‎7‎月‎1‎日 15:34:24, SHA256, ECDSA, 3045022100b6d055614aa3420f8b306172f7c598d984524dae528eb7228b80567f1b4901a7022046402861be770ba7c313b2f367f4373dc57fb6152feacb60f093392c07188781__split-extension__" />
+      <CertificateInfo Key="friendlyname" Value="" />
+      <CertificateInfo Key="notbefore" Value="Wed, 01 Jul 2026 08:00:00 GMT" />
+    </Certificate>
+    <Certificate>
+      <CertificateInfo Key="serialnumber" Value="04C1B960191FCABEDCDA9301A6CD78C3" />
+      <CertificateInfo Key="subject" Value="CN=DigiCert Secure Site OV G2 TLS CN RSA4096 SHA256 2022 CA1, O=&quot;DigiCert, Inc.&quot;, C=US" />
+      <CertificateInfo Key="notafter" Value="Wed, 15 Dec 2032 07:59:59 GMT" />
+      <CertificateInfo Key="publickeymodulus" Value="A2A3C158B0497F56C639D3E92A0D69A14232D93D3AD8F9C526AE930DCE0B2BC1019426298355E95E393CB6CA12686C395487382B8763C8B9401905E0F552816E0FBBE62FBC4A89A9842915B483F063E6704349F6A6E369549E998180D8344F4F4E604461E44FBF1A64C6C3138AF7575C0DB6840B176556B0951D7F8895CBAA67FCD14BD2866CCB5E1911EB298A2B479DA097170F3A6010ADE0D1C455080C3C223F0AF6753BDA6B08AE132B301900BE0380404CCB1861964A4F76173B73794B98A383060A02F41C3109D01E617F857E87F0AD5AE868FEBA18A9451EA07B153145CFC301ACA5A846A0395687D9D9E3346CB0213FCD725162D92995969473FE5200ECEEEC5E146AD1CFD7155F4619311D33AE089EE20B273907F0F548BA54385CD9ECC7C5D1E00D841D229456C5CC9FE05CF03D7560983F492A92470B727E6144743102B1A43FE57366E6B24D509B1CAE6D6D9FD9790DE09F2128A70B6AD43A3BEDD2EFC1995F9CE1C0D6DCD31582E401313C542FF1B5A4A2DADC81A175FE92EBCB77FE79DBDD78800F3E270E2033E6980F7CB92D0083FFA736EDB791B5AD835C2F32E271B5982DA3772BABC3FF8AC4630A2DFB8301E1ACF689BE92A33925D257C140562F5DFE3901FC54EDA8988B286765628C1A1EE89EABF21CC0BE0DAACFCC887631B773E2BE7256F09AD4B4C52C773C79F101BD5D2993DFC06ABE4E24B1ED77" />
+      <CertificateInfo Key="thumbprint" Value="92BCC52C87F830EB7AABF7DB778CDED1AB1C28D8" />
+      <CertificateInfo Key="sha256thumbprint" Value="7CD6CDD25EEE2512AAF1419AFD44C146C43AA1093D5A60D4ED39EFBDDA815AD4" />
+      <CertificateInfo Key="publickeysize" Value="4096" />
+      <CertificateInfo Key="publickeysignaturealgorithm" Value="RSA" />
+      <CertificateInfo Key="issuer" Value="CN=DigiCert Global Root G2, OU=www.digicert.com, O=DigiCert Inc, C=US" />
+      <CertificateInfo Key="publickeyalgorithm" Value="RSA" />
+      <CertificateInfo Key="version" Value="3" />
+      <CertificateInfo Key="publickeyexponent" Value="010001" />
+      <CertificateInfo Key="extensions" Value="基本约束;2.5.29.19;True;Subject Type=CA, Path Length Constraint=0__split-extension__使用者密钥标识符;2.5.29.14;False;2b2316811b47898a907aece832d46c8e72f9ce25__split-extension__授权密钥标识符;2.5.29.35;False;KeyID=4e2254201895e6e36ee60ffafab912ed06178f39__split-extension__密钥用法;2.5.29.15;True;Digital Signature, Certificate Signing, Off-line CRL Signing, CRL Signing (86)__split-extension__增强型密钥用法;2.5.29.37;False;服务器身份验证 (1.3.6.1.5.5.7.3.1), 客户端身份验证 (1.3.6.1.5.5.7.3.2)__split-extension__授权信息访问;1.3.6.1.5.5.7.1.1;False;[1]Authority Info Access: Access Method=联机证书状态协议 (1.3.6.1.5.5.7.48.1), Alternative Name=URL=http://ocsp.digicert.cn, [2]Authority Info Access: Access Method=证书颁发机构颁发者 (1.3.6.1.5.5.7.48.2), Alternative Name=URL=http://cacerts.digicert.cn/DigiCertGlobalRootG2.crt__split-extension__CRL 分发点;2.5.29.31;False;[1]CRL Distribution Point: Distribution Point Name:Full Name:URL=http://crl.digicert.cn/DigiCertGlobalRootG2.crl__split-extension__证书策略;2.5.29.32;False;[1]Certificate Policy:Policy Identifier=2.16.840.1.114412.2.1, [2]Certificate Policy:Policy Identifier=2.23.140.1.1, [3]Certificate Policy:Policy Identifier=2.23.140.1.2.1, [4]Certificate Policy:Policy Identifier=2.23.140.1.2.2, [5]Certificate Policy:Policy Identifier=2.23.140.1.2.3__split-extension__" />
+      <CertificateInfo Key="friendlyname" Value="" />
+      <CertificateInfo Key="notbefore" Value="Thu, 15 Dec 2022 08:00:00 GMT" />
+    </Certificate>
+    <Certificate>
+      <CertificateInfo Key="serialnumber" Value="033AF1E6A711A9A0BB2864B11D09FAE5" />
+      <CertificateInfo Key="subject" Value="CN=DigiCert Global Root G2, OU=www.digicert.com, O=DigiCert Inc, C=US" />
+      <CertificateInfo Key="notafter" Value="Fri, 15 Jan 2038 20:00:00 GMT" />
+      <CertificateInfo Key="publickeymodulus" Value="BB37CD34DC7B6BC9B26890AD4A75FF46BA210A088DF51954C9FB88DBF3AEF23A89913C7AE6AB061A6BCFAC2DE85E092444BA629A7ED6A3A87EE054752005AC50B79C631A6C30DCDA1F19B1D71EDEFDD7E0CB948337AEEC1F434EDD7B2CD2BD2EA52FE4A9B8AD3AD499A4B625E99B6B00609260FF4F214918F76790AB61069C8FF2BAE9B4E992326BB5F357E85D1BCD8C1DAB95049549F3352D96E3496DDD77E3FB494BB4AC5507A98F95B3B423BB4C6D45F0F6A9B29530B4FD4C558C274A57147C829DCD7392D3164A060C8C50D18F1E09BE17A1E621CAFD83E510BC83A50AC46728F67314143D4676C387148921344DAF0F450CA649A1BABB9CC5B133832985" />
+      <CertificateInfo Key="thumbprint" Value="DF3C24F9BFD666761B268073FE06D1CC8D4F82A4" />
+      <CertificateInfo Key="sha256thumbprint" Value="CB3CCBB76031E5E0138F8DD39A23F9DE47FFC35E43C1144CEA27D46A5AB1CB5F" />
+      <CertificateInfo Key="publickeysize" Value="2048" />
+      <CertificateInfo Key="publickeysignaturealgorithm" Value="RSA" />
+      <CertificateInfo Key="issuer" Value="CN=DigiCert Global Root G2, OU=www.digicert.com, O=DigiCert Inc, C=US" />
+      <CertificateInfo Key="publickeyalgorithm" Value="RSA" />
+      <CertificateInfo Key="version" Value="3" />
+      <CertificateInfo Key="publickeyexponent" Value="010001" />
+      <CertificateInfo Key="extensions" Value="基本约束;2.5.29.19;True;Subject Type=CA, Path Length Constraint=None__split-extension__密钥用法;2.5.29.15;True;Digital Signature, Certificate Signing, Off-line CRL Signing, CRL Signing (86)__split-extension__使用者密钥标识符;2.5.29.14;False;4e2254201895e6e36ee60ffafab912ed06178f39__split-extension__" />
+      <CertificateInfo Key="friendlyname" Value="" />
+      <CertificateInfo Key="notbefore" Value="Thu, 01 Aug 2013 20:00:00 GMT" />
+    </Certificate>
+  </CertificateChainInfo>
+</Session>

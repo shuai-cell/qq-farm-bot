@@ -355,11 +355,12 @@ message YshfCatalogGoods {
     int64 status = 3;
     // 该档限购数量：实机 1 / 28 / 40 / 50 / 10，与界面逐档一致。
     int64 limit = 4;
-    // 下面三个字段只在兑换过之后出现，实机均取值 1，疑似今日/累计兑换次数与
-    // 达上限标记，未取得跨多日的样本，不做语义断言。
-    int64 field_5 = 5;
-    int64 field_6 = 6;
-    int64 field_7 = 7;
+    // 官方 MapleMarketGoods：field 3 limit_type（1=DAILY，2=PERMANENT）；
+    // field 5 purchased_daily，field 6 purchased_total，field 7 exchangeable。
+    // 2026-12-05 完整 WS id110：field 5 缺省、field 6 可达限额，跨日不得使用当日数计算总限购。
+    int64 purchased_daily = 5;
+    int64 purchased_total = 6;
+    bool exchangeable = 7;
 }
 
 message YshfCatalog {
@@ -471,6 +472,9 @@ message YshfSellRequest {
     message Params {
         int64 shop_gid = 1;
         int64 count = 2;
+        // 官方 MapleMarketSellReq field 3 为 bytes，内容是 MapleMarketArkClickParam。
+        // 使用同 wire layout 的子消息，避免凭据查铺成功后出售丢失 ark 上下文。
+        YshfArkBizParam ark_biz_param = 3;
     }
     int64 activity_id = 1;
     int64 cmd = 2;
@@ -550,7 +554,8 @@ message YshfExchangeGrant {
 }
 
 message YshfExchangeReply {
-    // 本档单价，实机 7000 / 35000。
+    // 官方 activity_coin_cost：本次总消耗（单价 × 兑换数量），历史名称 price 保持兼容。
+    // 完整 WS id116：兑换 17 份 × 8500 = 144500。
     int64 price = 1;
     YshfExchangeGrant grant = 2;
     // 兑换后福气币余额，实机 62120 / 27120。

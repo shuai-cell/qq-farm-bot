@@ -12,7 +12,7 @@ import { useStatusStore } from '@/stores/status'
 
 /**
  * 牧场“我的任务”：与农场同一套展示，奖励由每日例程自动领取，这里只显示状态。
- * 每日任务、分享礼包是牧场自己的；邮箱、会员、月卡按账号与农场共用。
+ * 每日任务和福利由牧场日常例程领取；邮箱、会员、月卡按账号与农场共用。
  */
 const SHARED_GIFTS = ['email_rewards', 'vip_daily_gift', 'month_card_gift']
 
@@ -41,20 +41,11 @@ const overview = computed(() => {
     completedCount: claimed,
     totalCount: daily.length,
   }
-  const shareAuto = auto('daily_share')
-  const shareGift = {
-    enabled: true,
-    mode: 'auto_claim',
-    ...shareAuto,
-    key: 'daily_share',
-    label: '分享礼包',
-    doneToday: !!state.value?.dailyShare?.claimed || !!shareAuto.doneToday,
-  }
   const [email, vip, month] = SHARED_GIFTS.map(shared)
   const benefit = { enabled: true, ...auto('mall_free_gifts'), key: 'mall_free_gifts', label: '每日福利', doneToday: !!state.value?.dailyBenefit?.claimed || !!auto('mall_free_gifts').doneToday }
   return {
     timeZone: dailyGifts.value?.timeZone,
-    gifts: [taskGift, benefit, email, shareGift, vip, month].filter(Boolean),
+    gifts: [taskGift, benefit, email, vip, month].filter(Boolean),
   }
 })
 

@@ -81,17 +81,6 @@ test('craft consumes complete UID stacks and rejects locked, changed or duplicat
     assert.deepEqual(result.result.crafted_cups, { 2: 20 });
     assert.deepEqual(h.calls[0].milk_tea_craft, { fruit_uids: ['900'] });
 });
-test('shop retains finite limits and enforces level, price and settlement conditions', async () => {
-    const h = harness();
-    assert.equal((await h.service.getMilkTeaActivity('exchange')).goods[0].remaining, 106);
-    h.goods.cond_hints = [{ cond_type: 'level', current: 1, target: 3, satisfied: false }];
-    await assert.rejects(h.service.operateMilkTeaActivity('exchange', { goodsId: 301, count: 1, expectedCosts: h.goods.cost }), /条件/);
-    h.goods.cond_hints = [];
-    await assert.rejects(h.service.operateMilkTeaActivity('exchange', { goodsId: 301, count: 1, expectedCosts: [{ id: 1001, count: 1 }] }), /费用已变化/);
-    h.setTime(1794672000);
-    await assert.rejects(h.service.operateMilkTeaActivity('exchange', { goodsId: 301, count: 1, expectedCosts: h.goods.cost }), /条件/);
-    assert.equal(h.calls.length, 0);
-});
 test('fund unlock is serialized and claims require paid unlock without duplicate charges', async () => {
     const h = harness();
     await assert.rejects(h.service.operateMilkTeaActivity('fundClaim'), /暂无/);

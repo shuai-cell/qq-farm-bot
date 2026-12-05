@@ -135,15 +135,6 @@ function cleanableHazards(ranch: any): any[] {
 }
 
 function interactionPlan(action: string, input: any, ranches: any[], host: string, times: any): any {
-    if (action === 'produceFriend') {
-        const animals = ranches.flatMap(ranch => ranch.animals);
-        const keyOf = (animal: any) => `${quantity(animal.ranch_inst_id)}:${animal.animal_inst_id}`;
-        const ready = animals.filter(animal => animal.can_deliver).map(keyOf).sort();
-        // 好友的一键生产只指定主人，由服务端选择执行时已经就绪的动物。
-        return { action, route: 'produce', label: '帮忙生产', payload: { host_gid: host, targets: [] },
-            count: ready.length, animalKeys: new Set(animals.map(keyOf)), target: `ranch:produceFriend:${host}`,
-            signature: JSON.stringify([host, ready]) };
-    }
     if (action === 'cleanFriend') {
         const pens = ranches.filter(ranch => cleanableHazards(ranch).length);
         const payload = { host_gid: host, ranch_inst_ids: pens.map(ranch => quantity(ranch.ranch_inst_id)) };
@@ -192,8 +183,7 @@ function prepareInteraction(action: string, input: any): Promise<any> {
 }
 
 async function commitInteraction(plan: any, ranch?: any): Promise<any> {
-    const production = plan.action === 'produceFriend';
-    const emptyNotice = production ? '好友当前没有可帮生产的动物' : '当前已无可清理项目';
+    const emptyNotice = '当前已无可清理项目';
     if (!plan.count) return { action: plan.action, status: 'skipped', costs: [], rewards: [], completed: 0, snapshot: null,
         notice: emptyNotice, refreshRequired: true };
     return reservations.forCurrentAccount().spend({ target: plan.target, label: plan.label, costs: [], balances: [] }, async () => {
@@ -204,14 +194,13 @@ async function commitInteraction(plan: any, ranch?: any): Promise<any> {
         if (remaining !== undefined && remaining !== plan.remaining - 1) invalid();
         let rewards: any[];
         let completed = 1;
-        if (production || plan.action === 'cleanFriend') {
+        if (plan.action === 'cleanFriend') {
             const keys = new Set<string>();
             for (const row of reply.op_results) {
                 const facility = quantity(row.facility_inst_id);
                 const target = quantity(row.target_id);
                 const key = `${facility}:${target}`;
-                const matches = production ? row.kind === 1 && plan.animalKeys.has(key)
-                    : row.kind === 3 && plan.payload.ranch_inst_ids.includes(facility) && BigInt(target) > 0n;
+                const matches = row.kind === 3 && plan.payload.ranch_inst_ids.includes(facility) && BigInt(target) > 0n;
                 if (!matches || keys.has(key) || row.costs.length) invalid();
                 keys.add(key);
             }
@@ -239,8 +228,8 @@ async function commitInteraction(plan: any, ranch?: any): Promise<any> {
         // 放蚊子回包包含栏舍当前的全部污物，用它规划下一只。
         if (plan.action === 'putMosquito' && ranch) ranch.hazards = reply.hazards;
         const items = sumItems(rewards);
-        if ((production || plan.action === 'cleanFriend') && completed > 0) recordOperation('helpFarming', completed, 'ranch');
-        const completedNotice = production ? `好友的 ${completed} 只动物已开始生产` : `${plan.label}完成`;
+        if (plan.action === 'cleanFriend' && completed > 0) recordOperation('helpFarming', completed, 'ranch');
+        const completedNotice = `${plan.label}完成`;
         return { action: plan.action, status: completed ? 'confirmed' : 'skipped', snapshot: null, costs: [], rewards: items, completed,
             remainingTimes: remaining, triggered: reply.triggered === true, refreshRequired: true,
             notice: `${completed ? completedNotice : emptyNotice}${reply.triggered ? '，触发巨大变异' : ''}${items.length ? `，获得 ${items.map((item: any) => `${item.name} ×${item.count}`).join('、')}` : ''}` };
@@ -249,8 +238,7 @@ async function commitInteraction(plan: any, ranch?: any): Promise<any> {
 
 async function interact(action: string, input: any): Promise<any> {
     return withInteractionPlan(action, input, plan => {
-        const direct = action === 'produceFriend' && input.direct === true && input.expected === undefined;
-        if (plan.count && !direct && input.expected?.signature !== plan.signature) throw error('RANCH_OFFER_CHANGED', '好友牧场状态已变化，请重新确认');
+        if (plan.count && input.expected?.signature !== plan.signature) throw error('RANCH_OFFER_CHANGED', '好友牧场状态已变化，请重新确认');
         return commitInteraction(plan);
     });
 }
@@ -304,7 +292,6 @@ type FriendInteraction = { action: 'stroke'; ranchId: string; animalId: number }
 
 export interface FriendPatrolProgress {
     stealChecked?: boolean;
-    produceChecked?: boolean;
     cleanChecked?: boolean;
     pending?: FriendInteraction[];
 }
@@ -357,7 +344,7 @@ async function automateFriend(
             progress.stealChecked = true;
         }
         let ranchesChanged = false;
-        for (const [action, checked] of [['produceFriend', 'produceChecked'], ['cleanFriend', 'cleanChecked']] as const) {
+        for (const [action, checked] of [['cleanFriend', 'cleanChecked']] as const) {
             if (progress[checked]) continue;
             if (enabled(action)) {
                 const plan = interactionPlan(action, {}, ranches, host, null);

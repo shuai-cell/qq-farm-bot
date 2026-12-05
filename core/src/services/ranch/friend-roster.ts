@@ -6,10 +6,8 @@ export interface RanchFriend {
     avatarUrl: string;
     canSteal: boolean;
     canHelp: boolean;
-    canMidwife: boolean;
     stealLotCount: number;
     helpCount: number;
-    midwifeCount: number;
     statusAtMs: number;
 }
 
@@ -32,7 +30,6 @@ function farmStatus(status: any, statusAtMs: number): Omit<RanchFriend, 'gid' | 
     return {
         canSteal: status.can_steal, stealLotCount: status.steal_lot_count,
         canHelp: status.can_help, helpCount: status.help_count,
-        canMidwife: status.can_midwife, midwifeCount: status.midwife_count,
         statusAtMs,
     };
 }
