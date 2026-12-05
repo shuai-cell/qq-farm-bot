@@ -63,7 +63,7 @@ function resetCycle(keepFriendProgress = false): void {
     ownRecheckUsed = false;
 }
 const FRIEND_CONTROLS: Record<string, string> = {
-    steal: 'ranch_friend_steal', produceFriend: 'ranch_friend_produce', cleanFriend: 'ranch_friend_clean',
+    steal: 'ranch_friend_steal', cleanFriend: 'ranch_friend_clean',
     stroke: 'ranch_stroke', putMosquito: 'ranch_friend_mosquito',
 };
 const enabled = (key: string) => getAutomation()[key] === true;
@@ -140,11 +140,11 @@ function getRoutineState(): any {
     const mosquitoReset = auto.ranch_friend_mosquito ? interactions.getInteractionQuotaResetAt('putMosquito') : 0;
     const work = auto.ranch_stroke && !strokeReset || auto.ranch_friend_mosquito && !mosquitoReset
         || RANCH_SWITCH_KEYS.some((key: string) => ![
-            'ranch_task', 'ranch_illustrated', 'ranch_share', 'ranch_daily_benefit', 'ranch_activate_shed', 'ranch_grass_buy',
+            'ranch_task', 'ranch_illustrated', 'ranch_daily_benefit', 'ranch_activate_shed', 'ranch_grass_buy',
             'ranch_market_organic', ...RANCH_MARKET_SWITCH_KEYS, 'ranch_stroke', 'ranch_friend_mosquito',
         ].includes(key) && auto[key]);
     const routineDue = work || auto.ranch_activate_shed && shedCheckPending || auto.ranch_illustrated && pendingBookKinds.size > 0
-        || auto.ranch_task && due(daily.getTaskRoutineState()) || auto.ranch_share && due(daily.getShareRoutineState())
+        || auto.ranch_task && due(daily.getTaskRoutineState())
         || auto.ranch_daily_benefit && due(daily.getBenefitRoutineState());
     const pending = routineDue || isRanchMarketEnabled(auto) && marketCheckPending;
     return {
@@ -179,7 +179,7 @@ async function run(options: { farmDeadline?: () => number; canContinue?: () => b
             let steps = 0;
             const markStep = (action?: string) => {
                 steps++;
-                if (action !== 'harvest' && action !== 'produce') ownRecheckUsed = false;
+                if (action !== 'harvest') ownRecheckUsed = false;
             };
             const shouldYield = (friendActed = false) => options.canContinue?.() === false
                 || Date.now() >= (options.farmDeadline?.() ?? Infinity)
@@ -207,7 +207,7 @@ async function run(options: { farmDeadline?: () => number; canContinue?: () => b
                 const organicStage = auto.ranch_feed_organic && available(7004) > 0n && auto.ranch_feed_organic_stage;
                 const timedFeed = normalStage && normalStage !== 'any' || organicStage && organicStage !== 'any';
                 const upcoming = state.facilities.flatMap((f: any) => [
-                    ...(auto.ranch_harvest || auto.ranch_produce || timedFeed ? (f.ranch?.animals || []).flatMap((a: any) =>
+                    ...(auto.ranch_harvest || timedFeed ? (f.ranch?.animals || []).flatMap((a: any) =>
                         [a.nextAtMs, auto.ranch_harvest ? a.deliveringUntilMs : 0]) : []),
                     auto.ranch_upgrade && f.upgradeState ? (f.upgradeEndTime < 100_000_000_000 ? f.upgradeEndTime * 1000 : f.upgradeEndTime) : 0,
                 ]);
@@ -222,16 +222,14 @@ async function run(options: { farmDeadline?: () => number; canContinue?: () => b
                 }
                 const future = upcoming.filter((at: number) => at > state.serverTime);
                 nextActionAt = future.length ? Date.now() + Math.min(...future) - state.serverTime : Infinity;
-                for (const [action, flag] of [['harvest', 'can_harvest'], ['produce', 'can_deliver']]) {
-                    const ready = raw.cells.facilities.some((f: any) => f.ranch?.animals.some((a: any) => a[flag])
-                        || action === 'harvest' && f.ranch?.shelves.some((s: any) => s.can_collect));
-                    if (ready && enabled(action === 'harvest' ? 'ranch_harvest' : 'ranch_produce')) {
-                        if (reopenOwn && completedPhases.delete(action)) {
-                            completedSteps.delete(`${action}:{"all":true}`);
-                            ownRecheckUsed = true;
-                        }
-                        nextActionAt = Math.min(nextActionAt, Date.now());
+                const ready = raw.cells.facilities.some((f: any) => f.ranch?.animals.some((a: any) => a.can_harvest || a.can_deliver)
+                    || f.ranch?.shelves.some((s: any) => s.can_collect));
+                if (ready && enabled('ranch_harvest')) {
+                    if (reopenOwn && completedPhases.delete('harvest')) {
+                        completedSteps.delete('harvest:{"all":true}');
+                        ownRecheckUsed = true;
                     }
+                    nextActionAt = Math.min(nextActionAt, Date.now());
                 }
             };
             // 已完成的产出可以提前复查，随后先给本轮的其他待办一次执行机会。
@@ -307,7 +305,6 @@ async function run(options: { farmDeadline?: () => number; canContinue?: () => b
             await phase('harvest', async () => {
                 if (await act('ranch_harvest', 'harvest', { all: true })) completedPhases.delete('buy');
             });
-            await phase('produce', () => act('ranch_produce', 'produce', { all: true }));
             await phase('clean', () => act('ranch_clean', 'clean'));
             await phase('sell', () => act('ranch_sell', 'sell', { all: true }));
 
@@ -492,7 +489,6 @@ async function run(options: { farmDeadline?: () => number; canContinue?: () => b
             async function claimDailyRewards(): Promise<void> {
                 if (cycleChanged && !completedPhases.has('tasks')) daily.markTasksChanged();
                 await phase('tasks', async () => { if (enabled('ranch_task') && due(daily.getTaskRoutineState())) { checkpoint(); await daily.claimTasks(); markStep(); } });
-                await phase('share', async () => { if (enabled('ranch_share') && due(daily.getShareRoutineState())) { checkpoint(); await daily.claimShare(); markStep(); } });
                 await phase('benefit', async () => { if (enabled('ranch_daily_benefit') && due(daily.getBenefitRoutineState())) { checkpoint(); await daily.claimBenefit(); markStep(); } });
             }
             // 大名单会跨多个切片，到期的每日奖励在继续巡查前先执行。
@@ -507,7 +503,7 @@ async function run(options: { farmDeadline?: () => number; canContinue?: () => b
                     const blacklist = new Set(getRanchFriendBlacklist(process.env.FARM_ACCOUNT_ID));
                     const friends = patrolFriends.filter(friend => !blacklist.has(friend.gid));
                     if (!friends.length) return;
-                    const hasBulkWork = canInteract('steal') || canInteract('produceFriend') || canInteract('cleanFriend');
+                    const hasBulkWork = canInteract('steal') || canInteract('cleanFriend');
                     const times = hasBulkWork ? {} : await interactions.getInteractionTimes();
                     const wanted = (action: string) => canInteract(action) && times[action] !== 0;
                     const statusDecides = () => !wanted('stroke') && !wanted('putMosquito');
@@ -540,7 +536,7 @@ async function run(options: { farmDeadline?: () => number; canContinue?: () => b
                                 checkpoint();
                             }
                             if (!canVisit() || (pendingFriend?.gid !== gid && statusDecides() && Date.now() - friend.statusAtMs <= FRIEND_STATUS_FRESH_MS
-                                && !(wanted('steal') && friend.canSteal) && !(wanted('produceFriend') && friend.canMidwife)
+                                && !(wanted('steal') && friend.canSteal)
                                 && !(wanted('cleanFriend') && friend.canHelp))) {
                                 pendingFriend = null;
                                 continue;

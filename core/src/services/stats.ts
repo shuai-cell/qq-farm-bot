@@ -67,7 +67,6 @@ const operations: OperationsMap = {
 
 const ranchOperations: Record<string, number> = {
     harvest: 0,
-    produce: 0,
     helpFarming: 0,
     steal: 0,
 };

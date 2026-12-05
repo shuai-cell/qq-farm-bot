@@ -8,26 +8,25 @@ const props = withDefaults(defineProps<{
   limitedCanUsed?: boolean
   disabled?: boolean
 }>(), { buckets: () => BUCKETS })
-const emit = defineEmits<{ feed: [bucketType: 1 | 2, produceAfterFeed: boolean] }>()
+const emit = defineEmits<{ feed: [bucketType: 1 | 2] }>()
 const options = computed(() => props.buckets.flatMap((bucket) => {
   const bucketType: 1 | 2 = bucket.id === 7004 ? 1 : 2
   const alreadyUsed = bucketType === 2 && props.limitedCanUsed
   const disabled = alreadyUsed || (bucket.seconds !== undefined && Number(bucket.seconds) <= 0)
   const stock = bucket.seconds === undefined ? '' : `（剩余 ${formatHours(bucket.seconds)}）`
   const suffix = alreadyUsed ? '（本轮已用）' : stock
-  return [false, true].map(produceAfterFeed => ({
-    key: `${bucketType}-${produceAfterFeed}`,
-    label: `${bucket.name}喂养${produceAfterFeed ? '并生产' : ''}${suffix}`,
+  return [{
+    key: `${bucketType}`,
+    label: `${bucket.name}喂养${suffix}`,
     disabled,
     bucketType,
-    produceAfterFeed,
-  }))
+  }]
 }))
 const unavailable = computed(() => props.disabled || options.value.every(option => option.disabled))
 
 function select(key: string) {
   const option = options.value.find(item => item.key === key)!
-  emit('feed', option.bucketType, option.produceAfterFeed)
+  emit('feed', option.bucketType)
 }
 </script>
 

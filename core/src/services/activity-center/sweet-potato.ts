@@ -69,13 +69,9 @@ export function createSweetPotatoService(deps: any) {
             level: num(quote.shop.level), basePrice, bonusPrice, price, priceKnown: BigInt(basePrice) > 0n,
             remaining: str(quote.quota), canSell: has(result, 'can_sell') ? result.can_sell === true : null };
     }
-    const queryShop = async (gid: string, arkToken = '') => {
-        const params: any = { shop_gid: gid };
-        if (arkToken) {
-            params.ark_biz_param = { activity_id: ACTIVITY_ID, shop_gid: gid, token: arkToken };
-        }
-        return shopDto(await operate(92, params), gid);
-    };
+    const shopParams = (gid: string, arkToken = '') => ({ shop_gid: gid,
+        ...(arkToken ? { ark_biz_param: { activity_id: ACTIVITY_ID, shop_gid: gid, token: arkToken } } : {}) });
+    const queryShop = async (gid: string, arkToken = '') => shopDto(await operate(92, shopParams(gid, arkToken)), gid);
     async function withFriendVisit(gid: string, fn: (enterReply: any) => Promise<any>) {
         const numericGid = Number(gid);
         if (!Number.isSafeInteger(numericGid) || numericGid <= 0) fail('好友铺子 GID 无效', 'SWEET_POTATO_INVALID_INPUT');
@@ -123,17 +119,19 @@ export function createSweetPotatoService(deps: any) {
             const index = num(entry.index); const price = str(entry.price); const template = TEMPLATE[index];
             const matched = !!template && template[2] === price;
             const totalLimit = BigInt(str(entry.limit));
-            // 活动兑换档位为活动期间总次数，不按日刷新。field_5 在兑换后出现，
-            // 按已兑换累计数量处理，cmd97 刷新后的值用于得出当前剩余数量。
-            const exchangedCount = BigInt(str(entry.field_5 || 0));
+            // 官方 MapleMarketGoodsModel 按 limit_type 选择 daily / total；缺省计数即 0。
+            // 活动总限购不得减 purchased_daily（跨日会清零）。未知类型保持库存未知。
+            const limitType = num(entry.status);
+            const known = limitType === 1 || limitType === 2;
+            const exchangedCount = BigInt(str(limitType === 1 ? entry.purchased_daily : entry.purchased_total));
             const remainingCount = totalLimit > exchangedCount ? totalLimit - exchangedCount : 0n;
             return { index, itemId: matched ? template[0] : null, name: matched ? template[1] : '', nameKnown: matched,
-                price, status: num(entry.status), statusMeaningKnown: false,
-                exchangeable: remainingCount > 0n,
-                limit: str(entry.limit), limitMeaning: 'activity-total-cap', totalLimit: totalLimit.toString(),
-                exchangedCount: exchangedCount.toString(), remainingCount: remainingCount.toString(), remainingCountKnown: true,
-                // field6/7 暂保留原值，不用于剩余数量推算。
-                field6: str(entry.field_6), field7: str(entry.field_7),
+                price, status: limitType, statusMeaningKnown: known, limitType,
+                exchangeable: known && remainingCount > 0n && entry.exchangeable === true,
+                limit: str(entry.limit), limitMeaning: limitType === 1 ? 'daily-cap' : limitType === 2 ? 'activity-total-cap' : 'unknown', totalLimit: totalLimit.toString(),
+                exchangedCount: exchangedCount.toString(), exchangedToday: str(entry.purchased_daily),
+                remainingCount: known ? remainingCount.toString() : null, remainingCountKnown: known,
+                field6: str(entry.purchased_total), field7: entry.exchangeable === true ? '1' : '0',
                 image: matched ? itemDto({ item_id: template[0], count: '1' }).image : '' };
         }), balance: has(result, 'field_2') ? str(result.field_2) : null };
     }
@@ -177,7 +175,7 @@ export function createSweetPotatoService(deps: any) {
             share: gate(window.active, claimsKnown, !daily.shared, '今日已分享'),
             sell: gate(window.active, sweetPotato.balanceKnown && !!shop && shop.canSell !== null,
                 !!shop?.priceKnown && shop?.canSell === true && (shop?.gid === gid || BigInt(shop?.remaining || '0') > 0n) && BigInt(sweetPotato.balance || '0') > 0n, '蜜薯不足或铺子暂停收购'),
-            exchange: gate(window.active, luckCoin.balanceKnown && catalog !== null, BigInt(luckCoin.balance || '0') > 0n && !!catalog?.goods?.some((entry: any) => BigInt(entry.limit) > 0n), '福气币不足或目录为空'),
+            exchange: gate(window.active, luckCoin.balanceKnown && catalog !== null, BigInt(luckCoin.balance || '0') > 0n && !!catalog?.goods?.some((entry: any) => entry.exchangeable && entry.remainingCountKnown && BigInt(entry.remainingCount) > 0n), '福气币不足或目录为空'),
             claimCommission: gate(window.active, true, commission.claimable, '暂无可领提成'),
         };
         return { ...(context || {}), activityId: GROUP_ID, mainActivityId: ACTIVITY_ID, title: '以薯换福',
@@ -269,7 +267,7 @@ export function createSweetPotatoService(deps: any) {
                     const shop = await queryShop(gid, gid === ownGid() ? '' : token);
                     if (!shop.priceKnown || shop.canSell !== true) fail('铺子收购状态未知或暂停收购');
                     if (gid !== ownGid() && BigInt(amount) > BigInt(shop.remaining)) fail('出售数量超过铺子剩余额度');
-                    const reply = await operate(93, { shop_gid: gid, count: amount });
+                    const reply = await operate(93, { ...shopParams(gid, gid === ownGid() ? '' : token), count: amount });
                     if (str(reply.count) !== amount || str(reply.price) !== shop.price || BigInt(str(reply.total)) !== BigInt(amount) * BigInt(str(reply.price)) || !has(reply, 'balance'))
                         fail('成交回包不完整或与订单不匹配，请刷新确认', 'SWEET_POTATO_RESPONSE_INVALID');
                     return { shopGid: gid, count: str(reply.count), price: str(reply.price), total: str(reply.total), balance: str(reply.balance), quota: str(reply.quota) };
@@ -288,8 +286,8 @@ export function createSweetPotatoService(deps: any) {
                 if (BigInt(amount) > remaining) fail('兑换数量超过剩余库存');
                 if (BigInt(goods.price) * BigInt(amount) > BigInt(snapshot.luckCoin.balance)) fail('福气币余额不足');
                 const reply = await operate(96, { index: indexText, count: amount }); const grant = grantDto(reply.grant);
-                if (str(reply.price) !== goods.price || !has(reply, 'balance') || (goods.itemId && grant.itemId !== goods.itemId)) fail('兑换回包与商品不匹配，请刷新确认', 'SWEET_POTATO_RESPONSE_INVALID');
-                return { index: Number(indexText), count: amount, price: str(reply.price), grant, balance: str(reply.balance) };
+                if (BigInt(str(reply.price)) !== BigInt(goods.price) * BigInt(amount) || !has(reply, 'balance') || (goods.itemId && grant.itemId !== goods.itemId)) fail('兑换回包与商品不匹配，请刷新确认', 'SWEET_POTATO_RESPONSE_INVALID');
+                return { index: Number(indexText), count: amount, price: goods.price, cost: str(reply.price), grant, balance: str(reply.balance) };
             });
         },
         claimSweetPotatoCommission: () => mutate('claimCommission', async snapshot => {

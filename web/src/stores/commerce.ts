@@ -38,6 +38,7 @@ export interface MallGoodsDto {
 
 export interface MallCatalogDto {
   shopId?: number
+  version?: number
   membership?: { isSvip: boolean, remainingDays: number } | null
   slotType: number
   subSlotType: number
@@ -74,6 +75,8 @@ export const useCommerceStore = defineStore('commerce', () => {
   const notice = ref('')
   let requestVersion = 0
   let mallAccountId = ''
+  let mallRequestKey = ''
+  let mallPurchaseInFlight = false
   let mysteryAccountId = ''
 
   function isCurrent(version: number, accountId: string) {
@@ -85,15 +88,26 @@ export const useCommerceStore = defineStore('commerce', () => {
     notice.value = ''
   }
 
+  // A hidden/unmounted catalog must not receive a late read or purchase response.
+  function invalidateMallRequests() {
+    if (!mallRequestKey)
+      return
+    requestVersion++
+    mallRequestKey = ''
+    mallLoading.value = false
+  }
+
   function reset() {
     requestVersion++
+    mallRequestKey = ''
     mall.value = null
     mystery.value = null
     mallAccountId = ''
     mysteryAccountId = ''
     mallLoading.value = false
     mysteryLoading.value = false
-    purchasingGoodsId.value = null
+    if (!mallPurchaseInFlight)
+      purchasingGoodsId.value = null
     mysteryPurchasing.value = false
     clearMessages()
   }
@@ -126,29 +140,35 @@ export const useCommerceStore = defineStore('commerce', () => {
     }
   }
 
-  async function fetchMall(accountId: string, slotType = 1, propsShop = false) {
+  async function fetchMall(accountId: string, slotType = 1, propsShop = false, rareShop = false) {
     const id = String(accountId || '').trim()
     if (!id) {
       reset()
       return
     }
+    const shopKey = rareShop ? 'rare' : propsShop ? 'props' : `mall:${slotType}`
+    const key = `${id}:${shopKey}`
+    // Duplicate/background reads must not race with a current read or purchase.
+    if (mallRequestKey === key && (mallLoading.value || mallPurchaseInFlight))
+      return
     const version = ++requestVersion
-    if (mallAccountId !== id || mall.value?.slotType !== slotType || !!mall.value?.shopId !== propsShop)
+    if (mallAccountId !== id || mallRequestKey !== key)
       mall.value = null
     mallAccountId = id
+    mallRequestKey = key
     mallLoading.value = true
     mysteryLoading.value = false
     clearMessages()
     try {
-      const response = await api.get(propsShop ? '/api/props-shop' : '/api/game-mall', {
+      const response = await api.get(rareShop ? '/api/rare-shop' : propsShop ? '/api/props-shop' : '/api/game-mall', {
         headers: { 'x-account-id': id },
-        params: propsShop ? undefined : { slotType, subSlotType: 1 },
+        params: rareShop || propsShop ? undefined : { slotType, subSlotType: 1 },
         skipErrorToast: true,
       } as any)
       if (!isCurrent(version, id))
         return
       if (!response.data?.ok)
-        throw new Error(getApiErrorMessage(response.data, '商城加载失败'))
+        throw new Error(getApiErrorMessage(response.data, rareShop ? '稀有商店读取失败' : '商城加载失败'))
       const catalog = response.data.data as MallCatalogDto
       await mergeDiamondBalance(id, catalog)
       if (!isCurrent(version, id))
@@ -158,7 +178,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     catch (cause: any) {
       if (!isCurrent(version, id))
         return
-      error.value = getApiErrorMessage(cause, '商城加载失败')
+      error.value = getApiErrorMessage(cause, rareShop ? '稀有商店读取失败' : '商城加载失败')
     }
     finally {
       if (isCurrent(version, id))
@@ -168,47 +188,62 @@ export const useCommerceStore = defineStore('commerce', () => {
 
   async function purchaseMall(accountId: string, goods: MallGoodsDto, count: number) {
     const id = String(accountId || '').trim()
-    if (!id || purchasingGoodsId.value !== null)
+    if (!id || !isCurrent(requestVersion, id) || mallAccountId !== id || !mallRequestKey || !mall.value
+      || mallLoading.value || mallPurchaseInFlight || mysteryPurchasing.value || !Number.isSafeInteger(count) || count < 1
+      || !mall.value.goods.some(item => item.id === goods.id)) {
       return false
-    const slotType = mall.value?.slotType || 1
-    const propsShop = mall.value?.shopId === 4
+    }
+    const slotType = mall.value.slotType
+    const propsShop = mall.value.shopId === 4
+    const rareShop = mall.value.shopId === 8
+    const expectedOffer = { price: { id: goods.price.id, count: goods.price.count }, rewards: goods.rewards.map(item => ({ id: item.id, count: item.count })) }
     const version = requestVersion
+    mallPurchaseInFlight = true
     purchasingGoodsId.value = goods.id
     clearMessages()
     try {
-      const response = await api.post(propsShop ? '/api/props-shop/purchase' : '/api/game-mall/purchase', {
+      const response = await api.post(rareShop ? '/api/rare-shop/purchase' : propsShop ? '/api/props-shop/purchase' : '/api/game-mall/purchase', {
         goodsId: goods.id,
-        expectedPrice: { id: goods.price.id, count: goods.price.count, rewards: goods.rewards.map(item => ({ id: item.id, count: item.count })) },
-        ...(propsShop ? { expectedOffer: { price: { id: goods.price.id, count: goods.price.count }, rewards: goods.rewards.map(item => ({ id: item.id, count: item.count })) } } : {}),
-        slotType,
         count,
+        ...(rareShop
+          ? { expectedOffer: { ...expectedOffer, version: mall.value.version } }
+          : {
+              expectedPrice: { ...expectedOffer.price, rewards: expectedOffer.rewards },
+              ...(propsShop ? { expectedOffer } : {}),
+              slotType,
+            }),
       }, {
         headers: { 'x-account-id': id },
         skipErrorToast: true,
       } as any)
+      if (!isCurrent(version, id))
+        return false
       if (!response.data?.ok)
         throw new Error(getApiErrorMessage(response.data, '购买失败'))
-      if (String(localStorage.getItem('current_account_id') || '') !== id)
-        return false
       const catalog = response.data.data.catalog as MallCatalogDto | null
       if (catalog)
         await mergeDiamondBalance(id, catalog)
-      if (String(localStorage.getItem('current_account_id') || '') !== id)
+      if (!isCurrent(version, id))
         return false
-      if (version === requestVersion)
-        mall.value = catalog
+      const refreshRequired = response.data.data.refreshRequired || !catalog
+      mall.value = refreshRequired ? null : catalog
       const rewards = (response.data.data.purchase?.rewards || [])
         .map((item: CommerceItemDto) => `${item.name} x${item.count}`)
         .join('、')
-      notice.value = (rewards ? `购买成功：${rewards}` : '购买成功') + (!catalog ? '；请刷新商城确认最新状态' : '')
+      notice.value = (rewards ? `购买成功：${rewards}` : '购买成功') + (refreshRequired ? '；请重新读取商城确认最新状态' : '')
       return true
     }
     catch (cause: any) {
-      if (String(localStorage.getItem('current_account_id') || '') === id)
+      if (isCurrent(version, id)) {
+        // A failed receipt or timed-out write may already have changed stock.
+        if (rareShop)
+          mall.value = null
         error.value = getApiErrorMessage(cause, '购买失败')
+      }
       return false
     }
     finally {
+      mallPurchaseInFlight = false
       purchasingGoodsId.value = null
     }
   }
@@ -223,6 +258,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     if (mysteryAccountId !== id)
       mystery.value = null
     mysteryAccountId = id
+    mallRequestKey = ''
     mysteryLoading.value = true
     mallLoading.value = false
     clearMessages()
@@ -296,6 +332,7 @@ export const useCommerceStore = defineStore('commerce', () => {
     notice,
     reset,
     clearMessages,
+    invalidateMallRequests,
     fetchMall,
     purchaseMall,
     fetchMystery,

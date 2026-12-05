@@ -5,7 +5,8 @@ const { quantity, itemDto, signature, error } = require('./model');
 const reservations = require('./operation-state');
 const GOODS_ID = '2001';
 let cached: any = null;
-const dateKey = () => require('./daily-share').getState().dateKey;
+const { getSystemDateKey } = require('../../utils/utils');
+const dateKey = () => getSystemDateKey();
 
 async function read(): Promise<any> {
     const reply = await rpc('canShop', { slot_type: 6, is_manual_open: true, global_scene_id: 2 });

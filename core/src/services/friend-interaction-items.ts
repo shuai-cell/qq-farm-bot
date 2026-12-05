@@ -8,7 +8,7 @@ const { getItemById, getItemImageById } = require('../config/gameConfig');
 const { isSellConditionSatisfied } = require('../config/sell-conditions');
 const { sendMsgAsync, getUserState, GatewayError } = require('../utils/network');
 const { types } = require('../utils/proto');
-const { toNum } = require('../utils/utils');
+const { toLong, toNum } = require('../utils/utils');
 const { getSellConditionContext } = require('./activity-windows');
 const { getAllLands } = require('./farm/api');
 const {
@@ -19,12 +19,19 @@ const {
     getPlantInteractionEffects,
 } = require('./farm/land-analysis');
 const { enterFriendFarm, leaveFriendFarm } = require('./friend/api');
+const {
+    AUTO_FRIEND_FARM_SOCIAL_ITEM_IDS,
+    FRIEND_FARM_SOCIAL_ITEMS,
+    farmSocialEventsFromReply,
+    isFarmSocialItemLimitReached,
+    confirmedConsumedCount,
+} = require('./friend/social-items');
 const { getBag, getBagItems } = require('./warehouse');
 
 const SPECIAL_INTERACTION_TYPE = 'additemuseitem';
 const MAX_BATCH_LANDS = 48;
 const MAX_SIGNED_INT64 = 9223372036854775807n;
-const FRIEND_FARM_ITEM_IDS: Set<number> = new Set([5005]);
+const FRIEND_FARM_ITEM_IDS: Set<number> = new Set([5005, 6011]);
 
 /**
  * 可以对自己农场使用的互动道具白名单。
@@ -245,6 +252,33 @@ async function getFriendInteractionItems(): Promise<any> {
     };
 }
 
+async function getAutoFriendFarmSocialItemInventory(): Promise<{ items: any[]; stacksByItemId: Map<number, any[]> }> {
+    const inventory = await collectInteractionInventory(
+        (info: any) => isFriendFarmInteractionMetadata(info)
+            && AUTO_FRIEND_FARM_SOCIAL_ITEM_IDS.has(Number(info?.id) || 0),
+        'farm',
+    );
+    return {
+        items: inventory.items,
+        stacksByItemId: inventory.stacksByItemId,
+    };
+}
+
+/**
+ * 单独读取目标农场的农场级社交事件，不复用会写入自家预测状态的 getAllLands()。
+ * 若该查询未返回事件数组，调用方必须按状态未知处理并跳过放置。
+ */
+async function getFriendFarmSocialEvents(friendGidInput: unknown): Promise<any[]> {
+    const friendGid = positiveDecimal(friendGidInput, 'INVALID_FRIEND_INTERACTION_GID', 'friendGid');
+    const request = types.AllLandsRequest.create({ host_gid: toLong(friendGid) });
+    const body = Buffer.from(types.AllLandsRequest.encode(request).finish());
+    const { body: replyBody } = await sendMsgAsync('gamepb.plantpb.PlantService', 'AllLands', body);
+    const reply = types.AllLandsReply.decode(replyBody);
+    const events = farmSocialEventsFromReply(reply);
+    if (!events) throw businessError('FRIEND_SOCIAL_EVENTS_UNKNOWN', '目标农场未返回可确认的社交事件列表');
+    return events;
+}
+
 async function getSelfInteractionItems(): Promise<any> {
     const inventory = await collectInteractionInventory(isSelfLandInteractionMetadata, 'land');
     const items = inventory.items.filter((item: any) => item.selfUsable);
@@ -350,7 +384,75 @@ async function sendFriendFarmItemUse(itemId: number, stack: any, friendGid: stri
 }
 
 function normalizedErrorCode(error: any): string {
-    return String(error?.code || String(error?.message || '').match(/\bcode=(\d+)\b/)?.[1] || 'FRIEND_INTERACTION_USE_FAILED');
+    return String(error?.code ?? error?.errorCode ?? error?.error_code
+        ?? String(error?.message || '').match(/\bcode=(\d+)\b/)?.[1]
+        ?? 'FRIEND_INTERACTION_USE_FAILED');
+}
+
+async function performFriendFarmSocialItemInSession(
+    friendGidInput: unknown,
+    itemIdInput: unknown,
+    stacks: any[],
+    existingEvents?: any[] | null,
+): Promise<any> {
+    const friendGid = positiveDecimal(friendGidInput, 'INVALID_FRIEND_INTERACTION_GID', 'friendGid');
+    const itemId = safePositiveNumber(itemIdInput, 'INVALID_FRIEND_INTERACTION_ITEM_ID', 'itemId');
+    const info = getItemById(itemId);
+    if (!AUTO_FRIEND_FARM_SOCIAL_ITEM_IDS.has(itemId) || !isFriendFarmInteractionMetadata(info)) {
+        throw businessError('FRIEND_SOCIAL_ITEM_UNSUPPORTED', '该道具未登记为可自动放置的农场级互动道具');
+    }
+
+    const itemName = interactionItemName(itemId, info);
+    if (!Array.isArray(existingEvents)) {
+        return { status: 'unknown', itemId: String(itemId), itemName, consumedCount: 0 };
+    }
+    const itemRule = FRIEND_FARM_SOCIAL_ITEMS.find((candidate: any) => candidate.itemId === itemId);
+    if (itemRule && isFarmSocialItemLimitReached(existingEvents, itemRule)) {
+        return { status: 'already_present', itemId: String(itemId), itemName, consumedCount: 0 };
+    }
+
+    const stack = currentStack(Array.isArray(stacks) ? stacks : []);
+    if (!stack) return { status: 'no_stock', itemId: String(itemId), itemName, consumedCount: 0 };
+
+    let reply: any;
+    try {
+        reply = await sendFriendFarmItemUse(itemId, stack, friendGid);
+    } catch (error: any) {
+        if (normalizedErrorCode(error) === '1033011') {
+            return { status: 'already_present', itemId: String(itemId), itemName, consumedCount: 0 };
+        }
+        throw error;
+    }
+
+    const consumedCount = confirmedConsumedCount(reply, itemId);
+    if (consumedCount <= 0) {
+        // 回包未确认消耗时，本轮不再复用这组库存，避免超时/不完整回包导致重复提交。
+        stack.remaining = 0;
+        return { status: 'unconfirmed', itemId: String(itemId), itemName, consumedCount: 0 };
+    }
+
+    stack.remaining = Math.max(0, Number(stack.remaining) - consumedCount);
+    return {
+        status: 'placed',
+        itemId: String(itemId),
+        itemName,
+        consumedCount,
+        rewards: normalizeReplyItems(reply?.social_reward?.items || []),
+    };
+}
+
+function useFriendFarmSocialItemInSession(
+    friendGidInput: unknown,
+    itemIdInput: unknown,
+    stacks: any[],
+    existingEvents?: any[] | null,
+): Promise<any> {
+    return serializeMutation(() => performFriendFarmSocialItemInSession(
+        friendGidInput,
+        itemIdInput,
+        stacks,
+        existingEvents,
+    ));
 }
 
 function interactionFailure(itemName: string, landId: string, error: any, target: any = null): any {
@@ -727,8 +829,11 @@ module.exports = {
     isFriendLandInteractionMetadata,
     isSelfLandInteractionMetadata,
     getFriendInteractionItems,
+    getAutoFriendFarmSocialItemInventory,
+    getFriendFarmSocialEvents,
     getSelfInteractionItems,
     useFriendInteractionItemBatch,
     useFriendFarmInteractionItem,
+    useFriendFarmSocialItemInSession,
     useSelfInteractionItemBatch,
 };

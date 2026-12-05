@@ -16,7 +16,7 @@ const props = withDefaults(defineProps<{
   buckets?: ReadonlyArray<{ id: number, name: string, seconds?: number | string }>
 }>(), { pen: '', remaining: '', actionable: false, friend: false, disabled: false })
 
-const emit = defineEmits<{ produce: [], harvest: [], feed: [bucketType: 1 | 2, produceAfterFeed: boolean], release: [], stroke: [] }>()
+const emit = defineEmits<{ harvest: [], feed: [bucketType: 1 | 2], release: [], stroke: [] }>()
 const failed = ref(false)
 watch(() => props.animal?.image, () => failed.value = false)
 
@@ -29,15 +29,9 @@ const status = computed(() => {
   const a = props.animal
   if (a.canHarvest)
     return { kind: 'ripe', text: '可收获', icon: 'i-carbon-checkmark-filled' }
-  if (a.canProduce)
-    return { kind: 'produce', text: '可生产', icon: 'i-carbon-circle-dash' }
   if (a.grassBlocked)
     return { kind: 'blocked', text: '缺少牧草', icon: 'i-carbon-warning-alt' }
   return null
-})
-const rounds = computed(() => {
-  const max = Number(props.animal?.maxProduceCount) || 0
-  return max > 0 ? { done: Math.min(max, Number(props.animal.produceCount) || 0), max } : null
 })
 </script>
 
@@ -63,11 +57,6 @@ const rounds = computed(() => {
       <span v-else class="pen__state is-muted">{{ animal.stageName }}</span>
     </div>
 
-    <div v-if="rounds" class="pen__rounds" :title="`已生产 ${rounds.done} / ${rounds.max} 轮`" :aria-label="`已生产 ${rounds.done} / ${rounds.max} 轮`" role="img">
-      <i v-for="n in rounds.max" :key="n" :class="{ 'is-done': n <= rounds.done }" />
-    </div>
-    <div v-else class="pen__rounds" aria-hidden="true" />
-
     <footer v-if="actionable" class="pen__foot">
       <NButton v-if="friend" size="tiny" type="primary" secondary :disabled="disabled || !animal.canStroke" :aria-label="`抚摸${animal.name}，${pen}第${animal.slot}栏`" @click="emit('stroke')">
         {{ animal.stroked ? '已抚摸' : animal.canStroke ? '抚摸' : '不可抚摸' }}
@@ -75,10 +64,7 @@ const rounds = computed(() => {
       <NButton v-else-if="animal.canHarvest" size="tiny" type="primary" :disabled="disabled" @click="emit('harvest')">
         收获
       </NButton>
-      <NButton v-else-if="animal.canProduce" size="tiny" type="primary" secondary :disabled="disabled" @click="emit('produce')">
-        生产
-      </NButton>
-      <RanchFeedMenu v-else-if="animal.canFeed" v-slot="{ unavailable }" :buckets="buckets" :limited-can-used="animal.limitedCanUsed" :disabled="disabled" @feed="(type, produce) => emit('feed', type, produce)">
+      <RanchFeedMenu v-else-if="animal.canFeed" v-slot="{ unavailable }" :buckets="buckets" :limited-can-used="animal.limitedCanUsed" :disabled="disabled" @feed="type => emit('feed', type)">
         <NButton size="tiny" secondary aria-haspopup="menu" :disabled="unavailable" :title="unavailable && !disabled ? '可用罐头不足或本轮已使用' : undefined">
           <span class="i-carbon-flash mr-0.5" aria-hidden="true" />喂养
         </NButton>
@@ -234,11 +220,6 @@ const rounds = computed(() => {
   background: var(--ui-primary-fill);
 }
 
-.pen__state.is-produce {
-  color: var(--ui-primary);
-  background: var(--ui-primary-soft);
-}
-
 .pen__state.is-blocked {
   color: var(--ui-warning);
   background: var(--ui-warning-soft);
@@ -248,25 +229,6 @@ const rounds = computed(() => {
   padding: 0;
   color: var(--ui-subtle);
   font-weight: var(--fw-500);
-}
-
-/* 生产轮次：一轮一格，替代土地卡的成长进度条。 */
-.pen__rounds {
-  display: flex;
-  width: 100%;
-  height: 4px;
-  gap: 3px;
-  margin-top: 6px;
-}
-
-.pen__rounds i {
-  flex: 1;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--pen-ink) 14%, transparent);
-}
-
-.pen__rounds i.is-done {
-  background: linear-gradient(90deg, #9fd17d, var(--ui-primary));
 }
 
 .pen__foot {

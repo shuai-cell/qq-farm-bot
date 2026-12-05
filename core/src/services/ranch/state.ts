@@ -39,17 +39,16 @@ async function resourceBalance(raw: any, id: number): Promise<any> {
 
 function animalDto(animal: any): any {
     const cfg = animalMap.get(Number(animal.animal_id));
-    const stageNames = ['未知', '幼崽期', '成长期', '生产期', '成熟期', '可收获'];
+    const stageNames = ['未知', '幼崽期', '成长期', '成长期', '成熟期', '可收获'];
     const deliveringUntilMs = Number(animal.delivering_until_ms) || null;
     const nextTimes = [animal.infant_ready_at_ms, animal.grow_ready_at_ms, animal.produce_ready_at_ms, animal.mature_ready_at_ms].map(Number).filter(time => time > getServerTimeSec() * 1000);
     const mutation = animal.mutation;
     return {
         id: animal.animal_inst_id, ranchId: quantity(animal.ranch_inst_id), animalId: Number(animal.animal_id), slot: animal.slot_index,
         name: `${mutation?.mutation_type ? '巨大' : ''}${cfg?.name || `动物${animal.animal_id}`}`, image: itemDto({ id: (mutation?.mutation_type && mutationMap.get(Number(animal.animal_id))?.giant_product_item) || cfg?.product_item?.id || Number(animal.animal_id), count: 1 }).image,
-        stage: animal.stage, stageName: animal.can_harvest ? '可收获' : animal.can_deliver ? '可生产' : animal.grass_blocked ? '缺少牧草' : stageNames[animal.stage],
+        stage: animal.stage, stageName: animal.can_harvest || animal.can_deliver ? '可收获' : animal.grass_blocked ? '缺少牧草' : stageNames[animal.stage],
         nextAtMs: nextTimes.length ? Math.min(...nextTimes) : null, deliveringUntilMs, grassBlocked: animal.grass_blocked,
-        produceCount: animal.produce_count, maxProduceCount: cfg?.max_produce_count ?? null,
-        canProduce: animal.can_deliver, canHarvest: animal.can_harvest, canFeed: animal.can_feed, canRelease: animal.can_donate,
+        canHarvest: animal.can_harvest || animal.can_deliver, canFeed: animal.can_feed, canRelease: animal.can_donate,
         limitedCanUsed: animal.limited_can_used,
         mutation: mutation ? { type: mutation.mutation_type, source: mutation.source, weightX10: mutation.weight_display_x10, finalWeightX10: mutation.weight_final_x10, tier: mutation.tier, canStroke: mutation.strokable } : null,
     };
@@ -261,13 +260,10 @@ async function getState(view = 'animals', shopId?: number, hostGid?: string): Pr
         if (view === 'mall') state.mall = await ranchMallCatalog(raw, Number(shopId ?? 6));
         if (view === 'tasks') {
             state.tasks = taskList(await rpc('tasks', { global_scene_id: 2 }));
-            // 每日首次分享状态随任务和活动页面返回。
-            state.dailyShare = require('./daily-share').getState();
             state.dailyBenefit = await require('./daily-benefit').read();
         }
         if (view === 'illustrated') state.book = await require('./book').getBook();
         if (view === 'activities') {
-            state.dailyShare = require('./daily-share').getState();
             const reply = await rpc('activities', { game_scene_id: 2 });
             state.activities = reply.activities.map((group: any) => ({ id: quantity(group.activity.activity_id), name: group.activity.name,
                 startTime: Number(group.activity.begin_time) * 1000, endTime: Number(group.activity.end_time) * 1000 }));

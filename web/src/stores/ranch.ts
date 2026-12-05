@@ -22,8 +22,6 @@ export interface RanchOperationResult {
   notice?: string
   completed?: number
   bucketRemainingSeconds?: string
-  autoProduced?: number
-  autoProductionNotice?: string
   refreshRequired?: boolean
   sceneRestored?: boolean
 }

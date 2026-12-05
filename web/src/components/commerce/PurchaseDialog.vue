@@ -83,7 +83,7 @@ function inputCount(event: Event) {
         <div class="purchase-row">
           <div>
             <span class="purchase-row__label">购买数量</span>
-            <small v-if="goods.limit">{{ limitLabel || '限购' }} · 还可购买 {{ maxCount }} 份</small>
+            <small v-if="goods.limit">{{ limitLabel || '限购' }} {{ goods.limit.bought }}/{{ goods.limit.max }}</small>
           </div>
           <div class="stepper">
             <button type="button" title="减少" aria-label="减少" :disabled="pending || count <= 1" @click="setCount(count - 1)">

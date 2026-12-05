@@ -108,16 +108,6 @@ message PlaceAnimalReply {
     repeated corepb.FacilityOpResult op_results = 3;
 }
 
-message TriggerProduceRequest {
-    int64 host_gid = 1;
-    repeated AnimalRef targets = 2;
-}
-
-message TriggerProduceReply {
-    repeated RanchDetail ranches = 1;
-    repeated corepb.FacilityOpResult op_results = 3;
-}
-
 message DonateAnimalRequest {
     repeated AnimalRef targets = 1;
 }

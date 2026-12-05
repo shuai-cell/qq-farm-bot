@@ -211,6 +211,103 @@ async function purchaseMallProduct(goodsIdInput: unknown, countInput: unknown, s
     });
 }
 
+// ShopService 8 is the rare seed shop, separate from MallService's limited tab.
+const RARE_SHOP_ID = 8;
+
+async function getRareShop(): Promise<any> {
+    const reply = await require('./rare-shop').getInfo();
+    const cards = Array.isArray(reply?.slots) ? reply.slots : [];
+    const version = Number(reply?.version);
+    const validVersion = Number.isInteger(version) && version >= 0 && version <= 0x7fffffff
+        && Object.hasOwn(reply, 'version');
+    const currencyIds = Array.from(new Set<number>(cards.map((card: any) => toNum(card.cost_item_id))))
+        .filter(id => Number.isSafeInteger(id) && id > 0);
+    const balances = await currencyBalances(currencyIds);
+    const now = getServerTimeSec();
+    return {
+        shopId: RARE_SHOP_ID,
+        slotType: 0,
+        subSlotType: 0,
+        version: validVersion ? version : undefined,
+        serverTime: now * 1000,
+        refreshCountdown: Math.max(0, toNum(reply?.refresh_state?.next_refresh_time) - now),
+        currencies: currencyIds.map(id => ({ ...itemDto({ id, count: balances[id] ?? 0 }), balanceKnown: Object.hasOwn(balances, id) })),
+        goods: cards.map((card: any) => {
+            const id = toNum(card.slot);
+            const itemId = toNum(card.item_id);
+            const remaining = toNum(card.item_count);
+            const max = toNum(card.max_item_count);
+            const currencyId = toNum(card.cost_item_id);
+            const unitPrice = toNum(card.unit_price);
+            const validStock = Number.isSafeInteger(max) && max > 0
+                && Number.isSafeInteger(remaining) && remaining >= 0 && remaining <= max;
+            const valid = validVersion && Number.isInteger(id) && id > 0 && id <= 0x7fffffff
+                && cards.filter((entry: any) => toNum(entry.slot) === id).length === 1
+                && Number.isSafeInteger(itemId) && itemId > 0 && validStock
+                && Number.isSafeInteger(unitPrice) && unitPrice > 0 && currencyId === 1001;
+            const status = !valid ? 'unavailable' : remaining === 0 ? 'sold_out' : 'available';
+            const reason = !validVersion ? '商店版本未确认，请重新读取'
+                : currencyId !== 1001 ? '当前仅支持金币商品'
+                    : !valid ? '商品价格或库存未确认，请重新读取'
+                        : remaining === 0 ? '本轮商品已售罄' : '';
+            const reward = itemDto({ id: itemId, count: 1 });
+            return {
+                id, name: reward.name, type: RARE_SHOP_ID,
+                rewards: [reward],
+                price: { ...itemDto({ id: currencyId, count: unitPrice }), balance: balances[currencyId] ?? null },
+                originalPrice: null, isFree: false,
+                limit: validStock ? { type: 0, bought: max - remaining, max, remaining } : null,
+                isLimited: true,
+                // The client displays this string verbatim; unit_price is already the payable price.
+                discountText: String(card.discount || '').trim(), isDiscounted: !!card.discount, discountEndTime: 0,
+                purchaseStatus: status, unavailableReason: reason,
+                available: status === 'available', purchasable: status === 'available',
+            };
+        }),
+    };
+}
+
+async function purchaseRareShop(goodsIdInput: unknown, countInput: unknown, expectedOffer: any): Promise<any> {
+    const goodsId = positiveInteger(goodsIdInput, 'INVALID_GOODS_ID', 'goodsId');
+    const count = positiveInteger(countInput, 'INVALID_PURCHASE_COUNT', 'count');
+    if (count > 9999) throw businessError('INVALID_PURCHASE_COUNT', '购买数量超过上限');
+    return serializePurchase(async () => {
+        const before = await getRareShop();
+        const goods = before.goods.find((entry: any) => entry.id === goodsId);
+        if (!goods?.purchasable) throw businessError('GOODS_UNAVAILABLE', goods?.unavailableReason || '商品已不在稀有商店中');
+        const reward = goods.rewards[0];
+        if (!expectedOffer || !Number.isInteger(expectedOffer.version) || expectedOffer.version !== before.version
+            || Number(expectedOffer.price?.id) !== goods.price.id || Number(expectedOffer.price?.count) !== goods.price.count
+            || !Array.isArray(expectedOffer.rewards) || expectedOffer.rewards.length !== 1
+            || Number(expectedOffer.rewards[0]?.id) !== reward.id || Number(expectedOffer.rewards[0]?.count) !== 1) {
+            throw businessError('RARE_SHOP_OFFER_CHANGED', '稀有商店货品或价格已变化，请重新读取后确认');
+        }
+        if (goods.limit.remaining < count) throw businessError('PURCHASE_LIMIT_EXCEEDED', '购买数量超过剩余库存');
+        const amount = goods.price.count * count;
+        if (!Number.isSafeInteger(amount)) throw businessError('INVALID_PURCHASE_COUNT', '购买总价超出范围');
+        if (goods.price.balance === null || !Number.isSafeInteger(goods.price.balance)) {
+            throw businessError('MALL_BALANCE_UNAVAILABLE', '金币余额未确认，请重新读取');
+        }
+        const warehouse = require('./warehouse');
+        const bag = await warehouse.getBag({ fresh: true });
+        const available = warehouse.getBagItems(bag)
+            .filter((item: any) => toNum(item.id) === 1001 && !warehouse.isItemLocked(item))
+            .reduce((sum: number, item: any) => sum + Math.max(0, toNum(item.count)), 0);
+        if (!Number.isSafeInteger(available) || available < amount) throw businessError('INSUFFICIENT_BALANCE', '可用金币余额不足');
+        const reply = await require('./rare-shop').buy(before.version, goodsId, count);
+        const rewards = (Array.isArray(reply?.get_items) ? reply.get_items : []).map((item: any) => itemDto(item));
+        const costs = (Array.isArray(reply?.cost_items) ? reply.cost_items : []).map((item: any) => itemDto(item));
+        const confirmed = rewards.length > 0 && rewards.every((item: any) => item.id === reward.id && Number.isSafeInteger(item.count) && item.count > 0)
+            && rewards.reduce((sum: number, item: any) => sum + item.count, 0) === count
+            && costs.length > 0 && costs.every((item: any) => item.id === 1001 && Number.isSafeInteger(item.count) && item.count > 0)
+            && costs.reduce((sum: number, item: any) => sum + item.count, 0) === amount;
+        if (!confirmed) throw businessError('RARE_SHOP_RESULT_UNCONFIRMED', '购买回包与商品不一致，请重新读取确认，勿重复购买');
+        let catalog = null;
+        try { catalog = await getRareShop(); } catch {}
+        return { purchase: { goodsId, count, rewards }, catalog, refreshRequired: !catalog };
+    });
+}
+
 // ShopService 4 is the official 道具 tab; MallService slot 4 is SVIP.
 const PROPS_SHOP_ID = 4;
 
@@ -368,6 +465,8 @@ async function purchaseMysteryOffer(npcIdInput: unknown): Promise<any> {
 }
 
 module.exports = {
+    getRareShop,
+    purchaseRareShop,
     getPropsShop,
     purchaseProps,
     getMallCatalog,

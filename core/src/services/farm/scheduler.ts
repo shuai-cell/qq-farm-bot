@@ -629,7 +629,9 @@ function onLandsChangedPush(lands: any[], hostGid?: number): void {
     if (enabled) queuePushCheck(pendingHarvest.size > 0, false, lands.length);
 }
 
-function onFarmSocialEventsChangedPush(events: any[]): void {
+function onFarmSocialEventsChangedPush(events: any[], hostGid?: number): void {
+    const currentGid = toNum(getUserState()?.gid);
+    if (hostGid && hostGid !== currentGid) return;
     if (isAutomationOn('farm_push')) queuePushCheck(false, true, events.length);
 }
 

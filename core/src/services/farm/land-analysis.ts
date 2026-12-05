@@ -178,6 +178,7 @@ function buildFarmSocialEventDetails(eventsOrReply: any): any[] {
             activityId: metadata.activityId,
             visitorGid: normalizePositiveId(event?.visitor_gid),
             occurredAt: int64String(event?.timestamp),
+            field4: int64String(event?.field_4),
             cleanable: OWNER_CLEANABLE_FARM_SOCIAL_EVENT_ITEM_IDS.has(itemId),
         };
     }).filter(Boolean);

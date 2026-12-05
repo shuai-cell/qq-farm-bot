@@ -1,12 +1,11 @@
 import { animalMap, cubMap } from './ranch-animals';
 
-const RANCH_FEED_STAGES = ['any', 'longest', 'to_production', 'near_harvest'] as const;
+const RANCH_FEED_STAGES = ['any', 'longest', 'near_harvest'] as const;
 export type RanchFeedStage = typeof RANCH_FEED_STAGES[number];
 export const RANCH_NEAR_HARVEST_MS = 10 * 60_000;
 
 export const RANCH_AUTOMATION_DEFAULTS = {
     ranch_harvest: true,
-    ranch_produce: true,
     ranch_buy: true,
     ranch_activate_shed: true,
     ranch_upgrade: true,
@@ -26,12 +25,10 @@ export const RANCH_AUTOMATION_DEFAULTS = {
     ranch_clean: true,
     ranch_stroke: true,
     ranch_friend_steal: true,
-    ranch_friend_produce: false,
     ranch_friend_clean: true,
     ranch_friend_mosquito: true,
     ranch_task: true,
     ranch_illustrated: true,
-    ranch_share: true,
     ranch_daily_benefit: true,
     ranch_check_minutes: 5,
     ranch_strategy: 'level' as 'level' | 'preferred' | 'bag_priority',
@@ -48,6 +45,7 @@ export const RANCH_ANIMAL_OPTIONS = [...animalMap.values()].filter(animal => ani
 
 export function normalizeRanchSetting(key: string, value: unknown): boolean | number | string | number[] {
     if (key === 'ranch_feed_normal_stage' || key === 'ranch_feed_organic_stage') {
+        if (value === 'to_production') return 'any';
         if (typeof value !== 'string' || !RANCH_FEED_STAGES.includes(value as RanchFeedStage)) {
             throw Object.assign(new Error('请选择有效的罐头使用时机'), { code: 'INVALID_CONFIG' });
         }

@@ -1,0 +1,15 @@
+GET https://gate-obt.nqf.qq.com/prod/ws?os=Windows&ver=1.18.0.6_20261201&code=56796d9e6721ded71a044cbddf6f4865&platform=qq HTTP/1.1
+Host: gate-obt.nqf.qq.com
+Connection: Upgrade
+Pragma: no-cache
+Cache-Control: no-cache
+Accept-Encoding: gzip, deflate, br, zstd
+Accept-Language: zh-CN
+Origin: file://
+Referer: https://appservice.qq.com/1112386029/pc-v3.3.18/page-frame.html
+Sec-WebSocket-Version: 13
+Upgrade: websocket
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) QQEX/9.9.35-52892 Chrome/144.0.7559.60 Electron/40.0.0 Safari/537.36 pcminiapp/3.3.18
+Sec-WebSocket-Key: 1QVGh171o9fIZiKxh+5gsQ==
+Sec-WebSocket-Extensions: permessage-deflate; client_max_window_bits
+

@@ -7,6 +7,7 @@ test.before(async () => { await loadProto(); });
 function harness(options = {}) {
     const sent = [];
     const shopQueries = [];
+    const sellParams = [];
     const group = { activity: { activity_id: '2026111707', begin_time: '100', end_time: '200' }, children: [{ activity: { activity_id: '2026111708', begin_time: '100', end_time: '200' }, yishuhuanfu: { claims: { seed_claimed: !!options.seedClaimed }, luck_coin: options.luckCoin || '100000', base_price: '100', bonus_price: '0' } }] };
     let tail = Promise.resolve();
     const visitLog = [];
@@ -47,16 +48,19 @@ function harness(options = {}) {
             }
             if (cmd === 97) {
                 const sequence = sent.filter(value => value === 97).length;
-                const goods = options.catalogSequence?.[sequence - 1] ?? options.goods ?? [{ index: '10', price: '7000', status: '2', limit: '50' }];
+                const goods = options.catalogSequence?.[sequence - 1] ?? options.goods ?? [{ index: '10', price: '7000', status: '2', limit: '50', exchangeable: true }];
                 slot = { yshf_catalog: { goods, ...(options.catalogBalance !== false ? { field_2: options.luckCoin || '100000' } : {}) } };
             }
-            if (cmd === 96) slot = { yshf_exchange: { price: '7000', grant: { item_id: '80001', count: '1' }, balance: '93000' } };
-            if (cmd === 93) { const count = String(types.YshfSellRequest.decode(body).params.count); slot = { yshf_sell: { count, price: '100', total: String(BigInt(count) * 100n), quota: '8000', balance: '100500' } }; }
+            if (cmd === 96) {
+                const count = String(types.YshfExchangeRequest.decode(body).params.count);
+                slot = { yshf_exchange: { price: options.exchangeCost || String(7000n * BigInt(count)), grant: { item_id: '80001', count }, balance: '93000' } };
+            }
+            if (cmd === 93) { const params = types.YshfSellRequest.decode(body).params; sellParams.push(params); const count = String(params.count); slot = { yshf_sell: { count, price: '100', total: String(BigInt(count) * 100n), quota: '8000', balance: '100500' } }; }
             if (options.emptySlot === cmd) slot = {};
             return { body: types.ActivityOperateReply.encode({ activity_id: '2026111708', operate_type: options.wrongCmd === cmd ? 1 : cmd, ...slot }).finish() };
         },
     };
-    return { service: createSweetPotatoService(api), sent, visitLog, shopQueries };
+    return { service: createSweetPotatoService(api), sent, visitLog, shopQueries, sellParams };
 }
 const writes = commands => commands.filter(cmd => [91, 93, 96, 98, 99].includes(cmd));
 
@@ -113,10 +117,10 @@ test('unknown Bag balance disables selling; self shop quota differs from friend 
     const tooMany = harness(); await assert.rejects(tooMany.service.sellSweetPotato(undefined, 6), /余额不足/);
 });
 
-test('catalog remaining inventory reflects field_5 redeemed count and changes after a new cmd97', async () => {
+test('catalog remaining inventory reflects purchased_total redeemed count and changes after a new cmd97', async () => {
     const h = harness({ catalogSequence: [
-        [{ index: '10', price: '7000', status: '2', limit: '50', field_5: '7' }],
-        [{ index: '10', price: '7000', status: '2', limit: '50', field_5: '8' }],
+        [{ index: '10', price: '7000', status: '2', limit: '50', exchangeable: true, purchased_total: '7' }],
+        [{ index: '10', price: '7000', status: '2', limit: '50', exchangeable: true, purchased_total: '8' }],
     ] });
     const before = await h.service.getSweetPotatoCatalog();
     assert.equal(before.goods[0].totalLimit, '50');
@@ -125,7 +129,7 @@ test('catalog remaining inventory reflects field_5 redeemed count and changes af
     assert.equal(before.goods[0].exchangeable, true);
     const after = await h.service.getSweetPotatoCatalog();
     assert.equal(after.goods[0].remainingCount, '42');
-    const exhausted = harness({ goods: [{ index: '10', price: '7000', status: '2', limit: '50', field_5: '50' }] });
+    const exhausted = harness({ goods: [{ index: '10', price: '7000', status: '2', limit: '50', exchangeable: true, purchased_total: '50' }] });
     const stock = (await exhausted.service.getSweetPotatoCatalog()).goods[0];
     assert.equal(stock.remainingCount, '0');
     assert.equal(stock.exchangeable, false);
@@ -133,8 +137,8 @@ test('catalog remaining inventory reflects field_5 redeemed count and changes af
 
 test('successful exchange snapshot carries the newly reduced directory stock immediately', async () => {
     const h = harness({ catalogSequence: [
-        [{ index: '10', price: '7000', status: '2', limit: '50', field_5: '7' }],
-        [{ index: '10', price: '7000', status: '2', limit: '50', field_5: '8' }],
+        [{ index: '10', price: '7000', status: '2', limit: '50', exchangeable: true, purchased_total: '7' }],
+        [{ index: '10', price: '7000', status: '2', limit: '50', exchangeable: true, purchased_total: '8' }],
     ] });
     const result = await h.service.exchangeSweetPotato(10, 1);
     assert.equal(result.success, true);
@@ -144,12 +148,44 @@ test('successful exchange snapshot carries the newly reduced directory stock imm
     assert.deepEqual(writes(h.sent), [96]);
 });
 
-test('exchange checks known funds and configured cap without assigning unknown status semantics', async () => {
-    const h = harness({ goods: [{ index: '10', price: '7000', status: '9', limit: '50', field_5: '1' }] });
-    const result = await h.service.exchangeSweetPotato(10, 1); assert.equal(result.success, true); assert.deepEqual(writes(h.sent), [96]);
+test('exchange checks known funds, limit type and server exchangeable flag', async () => {
+    const h = harness({ goods: [{ index: '10', price: '7000', status: '9', limit: '50', purchased_total: '1', exchangeable: true }] });
+    const unknown = (await h.service.getSweetPotatoCatalog()).goods[0];
+    assert.equal(unknown.remainingCountKnown, false);
+    assert.equal(unknown.remainingCount, null);
+    await assert.rejects(h.service.exchangeSweetPotato(10, 1), /目录为空|不可兑换/);
+    assert.deepEqual(writes(h.sent), []);
+    const denied = harness({ goods: [{ index: '10', price: '7000', status: '2', limit: '50', purchased_total: '1' }] });
+    await assert.rejects(denied.service.exchangeSweetPotato(10, 1), /目录为空|不可兑换/);
+    assert.deepEqual(writes(denied.sent), []);
     const funds = harness(); await assert.rejects(funds.service.exchangeSweetPotato(10, 50), /余额不足/); assert.deepEqual(writes(funds.sent), []);
     const cap = harness(); await assert.rejects(cap.service.exchangeSweetPotato(10, 51), /剩余库存/);
     const empty = harness({ emptySlot: 96 }); await assert.rejects(empty.service.exchangeSweetPotato(10, 1), /缺少操作结果/);
+});
+
+test('daily caps use purchased_daily while permanent caps keep the total across days', async () => {
+    const permanent = harness({ goods: [{ index: '10', price: '7000', status: '2', limit: '50', purchased_daily: '0', purchased_total: '50' }] });
+    const snapshot = await permanent.service.getSweetPotatoActivity();
+    assert.equal(snapshot.catalog[0].remainingCount, '0');
+    assert.equal(snapshot.catalog[0].exchangedCount, '50');
+    assert.equal(snapshot.actions.exchange.enabled, false);
+    await assert.rejects(permanent.service.exchangeSweetPotato(10, 1), /目录为空|不可兑换/);
+    assert.deepEqual(writes(permanent.sent), []);
+    const daily = harness({ goods: [{ index: '10', price: '7000', status: '1', limit: '5', purchased_daily: '2', purchased_total: '17', exchangeable: true }] });
+    const goods = (await daily.service.getSweetPotatoCatalog()).goods[0];
+    assert.equal(goods.limitMeaning, 'daily-cap');
+    assert.equal(goods.remainingCount, '3');
+});
+
+test('multi-item exchange validates total cost instead of comparing it to unit price', async () => {
+    const h = harness();
+    const result = await h.service.exchangeSweetPotato(10, 3);
+    assert.equal(result.success, true);
+    assert.equal(result.result.price, '7000');
+    assert.equal(result.result.cost, '21000');
+    assert.equal(result.result.grant.count, '3');
+    const wrong = harness({ exchangeCost: '7000' });
+    await assert.rejects(wrong.service.exchangeSweetPotato(10, 3), /回包与商品不匹配/);
 });
 
 test('invalid amounts and int64 overflow fail before any write', async () => {
@@ -158,7 +194,7 @@ test('invalid amounts and int64 overflow fail before any write', async () => {
     }
 });
 
-test('gid:ark_token credential queries and sells to another shop via field 2 without friend visit', async () => {
+test('UUID gid:ark_token query uses field 2 and sell preserves credentials at field 3', async () => {
     const shopGid = '1000232620';
     const token = '00000000-0000-4000-8000-000000000001';
     const h = harness({ quota: '8000' });
@@ -173,11 +209,17 @@ test('gid:ark_token credential queries and sells to another shop via field 2 wit
     const sold = await h.service.sellSweetPotato(`${shopGid}:${token}`, 3);
     assert.equal(sold.success, true);
     assert.equal(sold.result.shopGid, shopGid);
+    assert.equal(String(h.sellParams[0].ark_biz_param.activity_id), '2026111708');
+    assert.equal(String(h.sellParams[0].ark_biz_param.shop_gid), shopGid);
+    assert.equal(h.sellParams[0].ark_biz_param.token, token);
     assert.deepEqual(h.visitLog, []);
     assert.deepEqual(h.shopQueries.find(item => item.gid === shopGid && item.arkBizParam?.token === token), {
         gid: shopGid,
         arkBizParam: { activityId: '2026111708', shopGid, token },
     });
 
+    const explicit = await h.service.getSweetPotatoShop(shopGid, token);
+    assert.equal(explicit.gid, shopGid);
+    assert.equal(h.shopQueries.at(-1).arkBizParam.token, token);
     await assert.rejects(h.service.getSweetPotatoShop(`${shopGid}:`), /gid:ark_token/);
 });

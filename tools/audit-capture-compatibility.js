@@ -60,6 +60,9 @@ const rpcTypes = {
     'gamepb.miscpb.MiscService.GetFollowGiftStatus': ['gamepb.miscpb.GetFollowGiftStatusRequest', 'gamepb.miscpb.GetFollowGiftStatusReply'],
     'gamepb.mallpb.MallService.GetMallListBySlotType': ['gamepb.mallpb.GetMallListBySlotTypeRequest', 'gamepb.mallpb.GetMallListBySlotTypeResponse'],
     'gamepb.shoppb.ShopService.ShopInfo': ['gamepb.shoppb.ShopInfoRequest', 'gamepb.shoppb.ShopInfoReply'],
+    'gamepb.shoppb.ShopService.ShopProfiles': ['gamepb.shoppb.ShopProfilesRequest', 'gamepb.shoppb.ShopProfilesReply'],
+    'gamepb.shoppb.ShopService.RefreshShopInfo': ['gamepb.shoppb.RefreshShopInfoRequest', 'gamepb.shoppb.RefreshShopInfoReply'],
+    'gamepb.shoppb.ShopService.RefreshShopBuy': ['gamepb.shoppb.RefreshShopBuyRequest', 'gamepb.shoppb.RefreshShopBuyReply'],
     'gamepb.itempb.ItemService.Bag': ['gamepb.itempb.BagRequest', 'gamepb.itempb.BagReply'],
     'gamepb.interactpb.InteractService.GetInteractInfo': ['gamepb.interactpb.GetInteractInfoRequest', 'gamepb.interactpb.GetInteractInfoReply'],
 };

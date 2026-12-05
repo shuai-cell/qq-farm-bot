@@ -40,7 +40,6 @@ const capacity = computed(() => pens.value.reduce((sum, f) => sum + (Number(f.ra
 const shelves = computed(() => pens.value.flatMap(f => f.ranch.shelves.filter((s: any) => s.canCollect).map((s: any) => ({ ...s, pen: f.name, key: `${f.id}:${s.slot}` }))))
 const hazards = computed(() => pens.value.reduce((sum, f) => sum + (f.ranch.hazards?.length || 0), 0))
 
-const canProduce = computed(() => animals.value.some(({ animal }) => animal.canProduce))
 const canHarvest = computed(() => animals.value.some(({ animal }) => animal.canHarvest) || shelves.value.length > 0)
 const buckets = computed(() => BUCKETS.map(bucket => ({
   ...bucket,
@@ -64,7 +63,6 @@ watch([deliveryAt, disabled], ([deadline, blocked], _, onCleanup) => {
 
 const busyHint = computed(() => disabled.value ? (loading.value ? '正在读取牧场' : '请先完成当前牧场操作') : undefined)
 const cleanHint = computed(() => busyHint.value || (hazards.value ? undefined : '栏舍暂无可清理的污物'))
-const produceHint = computed(() => busyHint.value || (canProduce.value ? undefined : '当前没有可生产的动物'))
 const harvestHint = computed(() => busyHint.value || (canHarvest.value ? undefined : '当前没有可收获的动物或货架产物'))
 const feedHint = computed(() => {
   if (busyHint.value)
@@ -81,7 +79,6 @@ const feedHint = computed(() => {
 
 const summary = computed(() => [
   { key: 'harvest', label: '可收获', icon: 'i-carbon-wheat text-amber-600 dark:text-amber-400', value: animals.value.filter(({ animal }) => animal.canHarvest).length },
-  { key: 'produce', label: '可生产', icon: 'i-carbon-circle-dash text-green-600 dark:text-green-400', value: animals.value.filter(({ animal }) => animal.canProduce).length },
   // 数的是「因缺草卡住成长」的动物只数，不是牧草库存，和下方 stock 里的「牧草」不是同一个量。
   { key: 'blocked', label: '因缺草受阻', unit: '只', icon: 'i-carbon-warning-alt text-amber-600 dark:text-amber-400', value: animals.value.filter(({ animal }) => animal.grassBlocked).length },
   { key: 'clean', label: '待清理', icon: 'i-carbon-clean text-violet-500 dark:text-violet-300', value: hazards.value },
@@ -115,14 +112,11 @@ function target(animal: any) {
             <NButton :disabled="disabled || !hazards" :title="cleanHint" @click="requestDirect('clean')">
               <span class="i-carbon-clean" />一键清理
             </NButton>
-            <RanchFeedMenu :buckets="buckets" :limited-can-used="normalCanUsed" :disabled="!!feedHint" @feed="(bucketType, produceAfterFeed) => requestDirect('feed', { all: true, bucketType, produceAfterFeed })">
+            <RanchFeedMenu :buckets="buckets" :limited-can-used="normalCanUsed" :disabled="!!feedHint" @feed="bucketType => requestDirect('feed', { all: true, bucketType })">
               <NButton aria-haspopup="menu" :disabled="!!feedHint" :title="feedHint">
                 <span class="i-carbon-time" aria-hidden="true" />一键喂养
               </NButton>
             </RanchFeedMenu>
-            <NButton :disabled="disabled || !canProduce" :title="produceHint" @click="requestDirect('produce', { all: true })">
-              <span class="i-carbon-circle-dash" />一键生产
-            </NButton>
             <NButton type="primary" :disabled="disabled || !canHarvest" :title="harvestHint" @click="requestDirect('harvest', { all: true })">
               <span class="i-carbon-flash" />一键收获
             </NButton>
@@ -173,9 +167,8 @@ function target(animal: any) {
                   :buckets="buckets"
                   actionable
                   :disabled="disabled"
-                  @produce="requestDirect('produce', target(animal))"
                   @harvest="requestDirect('harvest', target(animal))"
-                  @feed="(bucketType, produceAfterFeed) => requestDirect('feed', { ...target(animal), bucketType, produceAfterFeed })"
+                  @feed="bucketType => requestDirect('feed', { ...target(animal), bucketType })"
                   @release="request('release', target(animal))"
                 />
               </div>

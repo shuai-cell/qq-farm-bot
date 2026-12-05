@@ -15,7 +15,7 @@ import { getMallLimitLabel, getMallPurchaseAction } from '@/utils/mall-purchase'
 
 type FilterKey = 'all' | 'free' | 'discount' | 'fertilizer' | 'pet' | 'activity'
 
-const { slotType, propsShop = false } = defineProps<{ slotType: 1 | 4 | 5, propsShop?: boolean }>()
+const { slotType, propsShop = false, rareShop = false } = defineProps<{ slotType: 1 | 4 | 5, propsShop?: boolean, rareShop?: boolean }>()
 
 const accountStore = useAccountStore()
 const commerceStore = useCommerceStore()
@@ -28,6 +28,7 @@ const filter = ref<FilterKey>(route.query.category === 'pet-diary' ? 'activity' 
 const query = ref('')
 const clock = ref(Date.now())
 let timer: number | undefined
+let viewVersion = 0
 
 const ACTIVITY_ITEM_IDS = new Set([1028, 1029, 1030, 80101, 80102, 80103, 90031, 90032, 90033, 90034, 90041, 29004, 29005, 101305, 101613, 101618, 101619, 6001, 6002, 26030, 90042])
 
@@ -37,7 +38,7 @@ const filters = computed<Array<{ key: FilterKey, label: string }>>(() => {
     { key: 'free', label: '免费' },
     { key: 'discount', label: '折扣' },
   ]
-  if (!propsShop) {
+  if (!propsShop && !rareShop) {
     entries.push(
       { key: 'fertilizer', label: '化肥' },
       { key: 'pet', label: '狗粮' },
@@ -81,7 +82,8 @@ function formatDuration(seconds: number) {
 const shopStatus = computed(() => {
   if (!mall.value)
     return ''
-  if (propsShop)
+  // Rare-shop countdown semantics are not confirmed; do not derive a timer.
+  if (propsShop || rareShop)
     return ''
   if (slotType === 4 && mall.value.membership) {
     return mall.value.membership.isSvip
@@ -106,7 +108,7 @@ function rewardSummary(goods: MallGoodsDto) {
 }
 
 function limitLabel(goods: MallGoodsDto) {
-  return propsShop ? '限购' : getMallLimitLabel(goods.limit?.type)
+  return rareShop ? '本轮限购' : propsShop ? '限购' : getMallLimitLabel(goods.limit?.type)
 }
 
 // 只有一种奖励且与商品同名时，名称已经说明内容，只补数量。
@@ -123,19 +125,25 @@ function discountRemaining(goods: MallGoodsDto) {
 }
 
 function load() {
-  commerceStore.fetchMall(String(currentAccountId.value || ''), slotType, propsShop)
+  if (purchasingGoodsId.value !== null)
+    return
+  selected.value = null
+  commerceStore.fetchMall(String(currentAccountId.value || ''), slotType, propsShop, rareShop)
 }
 
 function choose(goods: MallGoodsDto) {
-  if (getMallPurchaseAction(goods, slotType === 4 ? mall.value?.membership : null).enabled)
+  if (!mallLoading.value && purchasingGoodsId.value === null && getMallPurchaseAction(goods, slotType === 4 ? mall.value?.membership : null).enabled)
     selected.value = goods
 }
 
 async function purchase(count: number) {
-  if (!selected.value)
+  if (!selected.value || mallLoading.value || purchasingGoodsId.value !== null)
     return
   const goods = selected.value
+  const version = viewVersion
   const succeeded = await commerceStore.purchaseMall(String(currentAccountId.value || ''), goods, count)
+  if (version !== viewVersion)
+    return
   if (succeeded) {
     toast.success(`购买成功：${goods.name} x${count}`)
     selected.value = null
@@ -145,24 +153,29 @@ async function purchase(count: number) {
   }
 }
 
-watch(() => [slotType, propsShop], () => {
+watch(() => [slotType, propsShop, rareShop], () => {
+  viewVersion++
   selected.value = null
   filter.value = 'all'
-  load()
+  commerceStore.fetchMall(String(currentAccountId.value || ''), slotType, propsShop, rareShop)
 })
 watch(currentAccountId, () => {
+  viewVersion++
   selected.value = null
-  load()
-})
+  commerceStore.fetchMall(String(currentAccountId.value || ''), slotType, propsShop, rareShop)
+}, { flush: 'sync' })
 watch(mall, () => {
   if (selected.value)
     selected.value = mall.value?.goods.find(goods => goods.id === selected.value?.id) || null
 })
 onMounted(() => {
-  load()
+  commerceStore.fetchMall(String(currentAccountId.value || ''), slotType, propsShop, rareShop)
   timer = window.setInterval(() => clock.value = Date.now(), 1000)
 })
 onUnmounted(() => {
+  viewVersion++
+  selected.value = null
+  commerceStore.invalidateMallRequests()
   if (timer)
     window.clearInterval(timer)
 })
@@ -175,8 +188,8 @@ onUnmounted(() => {
       :status-tone="slotType === 4 && mall?.membership?.isSvip ? 'violet' : 'muted'"
       :currencies="currencies"
       :loading="mallLoading"
-      :disabled="!currentAccountId"
-      refresh-label="刷新商城"
+      :disabled="!currentAccountId || mallLoading || purchasingGoodsId !== null"
+      :refresh-label="rareShop ? '重新读取' : '刷新商城'"
       @refresh="load"
     />
 
@@ -207,14 +220,16 @@ onUnmounted(() => {
     </section>
 
     <EmptyState v-if="!currentAccountId" title="请先选择账号" description="商城商品与余额按当前账号读取" icon="i-carbon-user-avatar" />
-    <div v-else-if="mallLoading && !mall" class="shop-loading">
+    <div v-else-if="mallLoading && !mall" class="shop-loading" role="status" :aria-label="rareShop ? '稀有商店读取中' : '商城读取中'">
       <span class="i-svg-spinners-90-ring-with-bg" />
     </div>
-    <EmptyState v-else-if="!mall && error" tone="error" title="商城读取失败" :description="error" icon="i-carbon-warning-alt">
-      <NButton secondary @click="load">
+    <EmptyState v-else-if="!mall && error" tone="error" :title="rareShop ? '稀有商店读取失败' : '商城读取失败'" :description="error" icon="i-carbon-warning-alt">
+      <NButton secondary :disabled="mallLoading || purchasingGoodsId !== null" @click="load">
         重新读取
       </NButton>
     </EmptyState>
+    <EmptyState v-else-if="!mall" title="商品信息待更新" description="请重新读取以确认当前商品与余额" icon="i-carbon-renew" />
+    <EmptyState v-else-if="mall.goods.length === 0" :title="rareShop ? '稀有商店暂无商品' : '商城暂无商品'" description="已读取当前商品列表，可稍后重新读取" icon="i-carbon-store" />
     <EmptyState v-else-if="filteredGoods.length === 0" title="没有匹配的商品" description="换个分类或关键词试试" icon="i-carbon-search-locate" />
 
     <section v-else class="goods-grid" aria-live="polite">
@@ -267,7 +282,7 @@ onUnmounted(() => {
             :type="goods.action.enabled ? 'primary' : 'default'"
             :secondary="!goods.action.enabled"
             :title="goods.action.reason"
-            :disabled="!goods.action.enabled || purchasingGoodsId !== null"
+            :disabled="!goods.action.enabled || mallLoading || purchasingGoodsId !== null"
             @click="choose(goods)"
           >
             {{ goods.action.label }}

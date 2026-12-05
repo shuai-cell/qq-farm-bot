@@ -211,6 +211,8 @@ message FarmSocialEvent {
     int64 item_id = 1;
     int64 visitor_gid = 2;
     int64 timestamp = 3;
+    // 捕获中出现的未命名字段；样本值为 timestamp + 259200 秒，字段语义仍待确认。
+    int64 field_4 = 4;
 }
 
 message AllLandsReply {

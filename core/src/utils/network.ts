@@ -684,9 +684,8 @@ function handleNotify(msg: any): void {
             try {
                 const notify = types.FarmSocialEventsNotify.decode(eventBody);
                 const hostGid = toNum(notify.host_gid);
-                if (hostGid === userState.gid || hostGid === 0) {
-                    networkEvents.emit('farmSocialEventsChanged', notify.social_events || []);
-                }
+                // 推送包含目标农场 GID；农场调度器只处理自己的事件，好友拜访也可据此维护目标快照。
+                networkEvents.emit('farmSocialEventsChanged', notify.social_events || [], hostGid);
             } catch {}
             return;
         }

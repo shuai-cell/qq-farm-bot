@@ -404,7 +404,31 @@ async function main() {
     }
 }
 
-main().catch(error => {
-    console.error(`[失败] ${error.message}`);
-    process.exitCode = 1;
-});
+if (require.main === module) {
+    main().catch(error => {
+        console.error(`[失败] ${error.message}`);
+        process.exitCode = 1;
+    });
+}
+
+module.exports = {
+    BUNDLE_NAME,
+    SELECTED_RESOURCES,
+    MAX_MANIFEST_BYTES,
+    MAX_ASSET_BYTES,
+    parseArgs,
+    readSettings,
+    download,
+    downloadJson,
+    decodeCocosUuid,
+    buildImportVersionMap,
+    resolveResources,
+    extractTextAsset,
+    decodeConfig,
+    assertConfigArray,
+    assertPositiveUniqueIds,
+    validateSelectedConfigs,
+    describeConfig,
+    mapWithConcurrency,
+    main,
+};

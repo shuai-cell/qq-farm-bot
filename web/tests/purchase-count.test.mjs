@@ -72,16 +72,25 @@ test('purchaseMaxCount caps by limit remaining, balance and hard cap', () => {
       { id: 1042, count: 3, balance: 20 },
     ],
   }), 6)
-  // 余额不足一份时下限为 1（提交时有余额校验兜底）
+  // 余额不足一份时不可购买，弹窗以零上限禁用提交。
   assert.equal(purchaseMaxCount({
     limitRemaining: 10,
     costs: [{ id: 1041, count: 100, balance: 5 }],
-  }), 1)
+  }), 0)
   // 自定义硬上限
   assert.equal(purchaseMaxCount({ limitRemaining: 50, costs: [], cap: 20 }), 20)
-  // 限购剩余为 0（售罄兜底）也不低于 1
+  // 限购剩余为 0 时不可购买。
   assert.equal(purchaseMaxCount({
     limitRemaining: 0,
     costs: [{ id: 1041, count: 1, balance: 100 }],
+  }), 0)
+})
+
+test('purchaseMaxCount blocks unconfirmed costs and preserves integer precision', () => {
+  assert.equal(purchaseMaxCount({ costs: [{ count: 10, balance: null }] }), 0)
+  assert.equal(purchaseMaxCount({ costs: [{ balance: 100 }] }), 0)
+  assert.equal(purchaseMaxCount({ costs: [{ count: 0, balance: 100 }] }), 0)
+  assert.equal(purchaseMaxCount({
+    costs: [{ count: '9007199254740993', balance: '18014398509481985' }],
   }), 1)
 })
