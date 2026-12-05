@@ -45,6 +45,7 @@ const rpcTypes = {
     'gamepb.activitypb.ActivityService.GetGroup': ['gamepb.activitypb.GetGroupRequest', 'gamepb.activitypb.GetGroupReply'],
     'gamepb.seasonpb.SeasonService.GetSeasonInfo': ['gamepb.seasonpb.GetSeasonInfoRequest', 'gamepb.seasonpb.GetSeasonInfoReply'],
     'gamepb.solartermspb.SolarTermsService.GetSolarTermsRedDot': ['gamepb.solartermspb.GetSolarTermsRedDotRequest', 'gamepb.solartermspb.GetSolarTermsRedDotReply'],
+    'gamepb.giftcode.GiftCodeService.RedeemGiftCode': ['gamepb.giftcode.RedeemGiftCodeRequest', 'gamepb.giftcode.RedeemGiftCodeReply'],
     'gamepb.emailpb.EmailService.GetEmailList': ['gamepb.emailpb.GetEmailListRequest', 'gamepb.emailpb.GetEmailListReply'],
     'gamepb.emailpb.EmailService.BatchClaimEmail': ['gamepb.emailpb.BatchClaimEmailRequest', null],
     'gamepb.emailpb.EmailService.BatchDeleteEmail': ['gamepb.emailpb.BatchDeleteEmailRequest', 'gamepb.emailpb.BatchDeleteEmailReply'],

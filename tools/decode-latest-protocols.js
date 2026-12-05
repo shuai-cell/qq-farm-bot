@@ -33,6 +33,7 @@ const selected = new Set([
     'gamepb.qqvippb.QQVipService.GetQQVipRewardsStatus',
     'gamepb.qqvippb.QQVipService.RefreshVipInfo',
     'gamepb.qqvippb.QQVipService.ClaimQQVipRewards',
+    'gamepb.giftcode.GiftCodeService.RedeemGiftCode',
     'gamepb.emailpb.EmailService.GetEmailList',
     'gamepb.emailpb.EmailService.BatchClaimEmail',
     'gamepb.emailpb.EmailService.BatchDeleteEmail',

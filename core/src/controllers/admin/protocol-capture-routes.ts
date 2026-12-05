@@ -7,7 +7,7 @@ const { execFile } = require('node:child_process');
 const { promisify } = require('node:util');
 const execFileAsync = promisify(execFile);
 let downloadRunning = false;
-const { createAuthRequired, requireAdmin } = require('./middleware');
+const { createAuthRequired, requireAdmin, getAccId } = require('./middleware');
 const settingsStore = require('../../services/protocol-capture-settings');
 const helperCapture = require('../../services/helper-protocol-capture');
 const cocosManifest = require('../../services/cocos-resource-manifest');
@@ -34,6 +34,39 @@ function loadJson(file: string): any | null {
         return JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch { return null; }
 }
+function publicShareCandidate(candidate: any) {
+    return {
+        id: String(candidate.id || ''),
+        timestamp: String(candidate.timestamp || ''),
+        maskedShopGid: String(candidate.maskedShopGid || ''),
+    };
+}
+function publicShopQuote(shop: any) {
+    return {
+        basePrice: String(shop?.basePrice ?? ''),
+        bonusPrice: String(shop?.bonusPrice ?? ''),
+        price: String(shop?.price ?? ''),
+        priceKnown: shop?.priceKnown === true,
+        remaining: String(shop?.remaining ?? ''),
+        canSell: typeof shop?.canSell === 'boolean' ? shop.canSell : null,
+    };
+}
+function publicSaleResult(sale: any) {
+    return {
+        count: String(sale?.count ?? ''),
+        price: String(sale?.price ?? ''),
+        total: String(sale?.total ?? ''),
+        balance: String(sale?.balance ?? ''),
+        quota: String(sale?.quota ?? ''),
+    };
+}
+function safeProbeError(error: any, candidate?: any): string {
+    let message = String(error?.message || '分享卡探测失败');
+    if (candidate?.arkToken) message = message.split(String(candidate.arkToken)).join('[redacted]');
+    if (candidate?.shopGid) message = message.split(String(candidate.shopGid)).join('[redacted]');
+    return message.slice(0, 1000);
+}
+
 function mountProtocolCaptureRoutes(app: Application, ctx: AdminContext): void {
     const auth = createAuthRequired(ctx);
     app.get('/api/protocol-capture/helper-session/discover', auth, requireAdmin, (req: Request, res: Response) => {
@@ -116,6 +149,56 @@ function mountProtocolCaptureRoutes(app: Application, ctx: AdminContext): void {
             res.json({ ok: true, data: { ...persisted, sessionActivityBytes: Buffer.byteLength(indexText), helperAssetDirectory, storage, settings: helperSettings } });
         } catch (error: any) {
             res.status(400).json({ ok: false, error: String(error?.message || '读取 Helper 会话失败').slice(0, 1000) });
+        }
+    });
+    app.post('/api/plugins/qq-miniapp-share-probe/probe', auth, requireAdmin, async (req: Request, res: Response) => {
+        const accountId = getAccId(ctx, req);
+        if (!accountId) return res.status(400).json({ ok: false, error: 'Missing x-account-id' });
+        const directory = String(settingsStore.getSettings().helperSessionDirectory || '').trim();
+        if (!directory) return res.status(400).json({ ok: false, error: '请先在协议采集页配置 Helper 会话目录' });
+
+        let activeCandidate: any;
+        try {
+            const candidates = await helperCapture.extractYshfFriendShopCandidates(directory);
+            const candidateId = String(req.body?.candidateId || '').trim();
+            if (candidateId) {
+                activeCandidate = candidates.find((item: any) => item.id === candidateId);
+                if (!activeCandidate) return res.status(409).json({ ok: false, error: '候选已变化或分享凭据已过期，请重新扫描' });
+                const shop = await ctx.provider.getSweetPotatoShop(accountId, activeCandidate.shopGid, activeCandidate.arkToken);
+                return res.json({ ok: true, data: { status: 'queried', candidate: publicShareCandidate(activeCandidate), shop: publicShopQuote(shop) } });
+            }
+            if (!candidates.length) return res.json({ ok: true, data: { status: 'not-found', candidates: [] } });
+            if (candidates.length > 1) {
+                return res.json({ ok: true, data: { status: 'choose-candidate', candidates: candidates.map(publicShareCandidate) } });
+            }
+            activeCandidate = candidates[0];
+            const shop = await ctx.provider.getSweetPotatoShop(accountId, activeCandidate.shopGid, activeCandidate.arkToken);
+            return res.json({ ok: true, data: { status: 'queried', candidate: publicShareCandidate(activeCandidate), shop: publicShopQuote(shop) } });
+        } catch (error: any) {
+            return res.status(400).json({ ok: false, error: safeProbeError(error, activeCandidate) });
+        }
+    });
+    app.post('/api/plugins/qq-miniapp-share-probe/sell', auth, requireAdmin, async (req: Request, res: Response) => {
+        const accountId = getAccId(ctx, req);
+        if (!accountId) return res.status(400).json({ ok: false, error: 'Missing x-account-id' });
+        const candidateId = String(req.body?.candidateId || '').trim();
+        const count = String(req.body?.count ?? '').trim();
+        if (!/^[a-f0-9]{24}$/.test(candidateId)) return res.status(400).json({ ok: false, error: '请重新扫描好友分享卡' });
+        if (!/^[1-9]\d{0,18}$/.test(count) || BigInt(count) > 9223372036854775807n) {
+            return res.status(400).json({ ok: false, error: '出售数量必须是有效的正整数' });
+        }
+        const directory = String(settingsStore.getSettings().helperSessionDirectory || '').trim();
+        if (!directory) return res.status(400).json({ ok: false, error: '请先在协议采集页配置 Helper 会话目录' });
+
+        let candidate: any;
+        try {
+            const candidates = await helperCapture.extractYshfFriendShopCandidates(directory);
+            candidate = candidates.find((item: any) => item.id === candidateId);
+            if (!candidate) return res.status(409).json({ ok: false, error: '候选已变化或分享凭据已过期，请重新扫描' });
+            const sale = await ctx.provider.sellSweetPotato(accountId, candidate.shopGid, count, candidate.arkToken);
+            return res.json({ ok: true, data: { candidate: publicShareCandidate(candidate), sale: publicSaleResult(sale) } });
+        } catch (error: any) {
+            return res.status(400).json({ ok: false, error: safeProbeError(error, candidate) });
         }
     });
     app.get('/api/protocol-capture', auth, requireAdmin, async (_req: Request, res: Response) => {

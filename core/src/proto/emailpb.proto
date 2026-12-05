@@ -23,6 +23,11 @@ message GetEmailListReply {
     repeated EmailItem emails = 1;
 }
 
+// OP002 (#103): field 1 contains one EmailItem, not a reward-item list.
+message NewEmailNotify {
+    EmailItem email = 1;
+}
+
 message ReadEmailRequest {
     int32 box_type = 1;
     string email_id = 2;

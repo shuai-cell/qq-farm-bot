@@ -77,6 +77,14 @@ export const menuRoutes: MenuItem[] = [
     component: () => import('@/views/Settings.vue'),
   },
   {
+    path: 'plugins',
+    name: 'plugin-center',
+    label: '插件中心',
+    icon: 'i-carbon-plug',
+    component: () => import('@/views/PluginCenter.vue'),
+    meta: { requiresAdmin: true },
+  },
+  {
     path: 'protocol-capture',
     name: 'protocol-capture',
     label: '协议采集',

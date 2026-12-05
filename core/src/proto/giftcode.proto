@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package gamepb.giftcode;
+
+// Captured OP002 (#101): field 1 is the case-sensitive UTF-8 redemption code.
+message RedeemGiftCodeRequest {
+    string code = 1;
+}
+
+// OP002 (#102) has an empty successful reply; rewards arrive by email.
+message RedeemGiftCodeReply {}

@@ -165,11 +165,11 @@ function resetEmailClaimStateForTest(): void {
     stateLoaded = false;
 }
 
-async function getEmailList(boxType: number = 1): Promise<any> {
+async function getEmailList(boxType: number = 1, options: { timeoutMs?: number } = {}): Promise<any> {
     const body: Uint8Array = types.GetEmailListRequest.encode(types.GetEmailListRequest.create({
         box_type: normalizeBoxType(boxType),
     })).finish();
-    const { body: replyBody } = await sendMsgAsync('gamepb.emailpb.EmailService', 'GetEmailList', body);
+    const { body: replyBody } = await sendMsgAsync('gamepb.emailpb.EmailService', 'GetEmailList', body, options);
     return types.GetEmailListReply.decode(replyBody);
 }
 

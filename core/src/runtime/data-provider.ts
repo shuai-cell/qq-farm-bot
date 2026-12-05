@@ -179,6 +179,8 @@ function createDataProvider(options: DataProviderOptions) {
             callWorkerApi(resolveAccountRefId(accountRef), 'getPetProtectLogs')
         ),
         getDailyGifts: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'getDailyGiftOverview', true),
+        // Expire queued redemption before the IPC timeout so it cannot execute after the page gives up.
+        redeemGiftCode: (accountRef: string, code: unknown) => callWorkerApi(resolveAccountRefId(accountRef), 'redeemGiftCode', code, Date.now() + 35000),
         getActivityDirectorySnapshot: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'getActivityDirectorySnapshot'),
         getSweetPotatoActivity: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'getSweetPotatoActivity'),
         claimSweetPotatoSeed: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'claimSweetPotatoSeed'),

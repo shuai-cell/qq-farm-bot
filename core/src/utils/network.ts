@@ -654,6 +654,15 @@ function handleNotify(msg: any): void {
             return;
         }
 
+        // 兑换回包不携带奖品：由紧随其后的新邮件通知确认发放。
+        if (type === 'gamepb.emailpb.NewEmailNotify') {
+            try {
+                const notify = types.NewEmailNotify.decode(eventBody);
+                if (notify.email) networkEvents.emit('newEmail', notify.email);
+            } catch {}
+            return;
+        }
+
         // 土地状态变化
         if (type.includes('LandsNotify')) {
             try {

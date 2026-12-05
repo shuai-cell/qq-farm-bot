@@ -235,6 +235,18 @@ Pop-Location
 
 活动 UI 完成前应完成类型检查、生产构建和明显报错检查。进行中、已完成、未解锁、空数据和长文本样例的桌面与移动视口检查，以及后台动作后页面是否按约定周期更新，由用户人工验收。
 
+### 抓包协议分析
+
+``````bash
+# 解码指定抓包目录中的协议帧
+pnpm -C core exec tsx ../tools/decode-latest-protocols.js <capture-dir>
+
+# 检查抓包 RPC 与本地 Protobuf 定义的兼容性
+pnpm -C core exec tsx ../tools/audit-capture-compatibility.js <capture-dir>
+``````
+
+
+
 ### Codex 与人工 UI 验收边界
 
 Codex 修改前端页面后完成类型检查、生产构建和明显报错检查。除非用户当前任务明确要求，Codex 不自行启动浏览器、登录账号或执行真实账号活动操作。页面布局、素材裁切、实际数据状态和交互体验由用户人工验证；交付说明列明自动检查结果及待人工确认项。

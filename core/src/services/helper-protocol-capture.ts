@@ -497,6 +497,7 @@ function decodeProtoBody(
     typeName: string,
     isRequest: boolean,
     tsdkDecrypted: boolean,
+    captureDecoded?: (decoded: unknown) => void,
 ): {
     decodeStatus: string;
     protobufType: string;
@@ -530,12 +531,14 @@ function decodeProtoBody(
     try {
         const message = type.decode(body);
         const rawObj = type.toObject(message, { longs: String, enums: String, bytes: String });
+        const expanded = decodeEmbedded(rawObj);
+        captureDecoded?.(expanded);
         const reencoded = Buffer.from(type.encode(message).finish());
         const unknownFields = detectUnknownFields(body, type);
         return {
             decodeStatus: tsdkDecrypted ? 'decoded-tsdk-protobuf' : 'decoded-protobuf',
             protobufType: typeName,
-            decoded: redact(decodeEmbedded(rawObj)),
+            decoded: redact(expanded),
             unknownFields,
             reencodedIdentical: body.equals(reencoded),
             bodyWire,
@@ -561,6 +564,7 @@ function analyzeFrame(
     root: any,
     types: any,
     tsdk: OfflineTsdkContext,
+    captureShareQueryCredentials = false,
 ): any {
     const sequence = Number(row?.sequence) || Number(filename.match(/^(\d+)/)?.[1]) || 0;
     const connectionId = Number(row?.connection_id) || 0;
@@ -602,6 +606,7 @@ function analyzeFrame(
     let protobufType = '';
     let cmd: number | null = null;
     let activityId = '';
+    let sensitiveDecoded: unknown;
     let decodeResult: ReturnType<typeof decodeProtoBody> = {
         decodeStatus: 'metadata-only',
         protobufType: '',
@@ -643,13 +648,15 @@ function analyzeFrame(
             const resolved = resolveRpcType(root, service, method, true, rawBody);
             cmd = resolved.cmd;
             activityId = resolved.activityId;
-            decodeResult = decodeProtoBody(rawBody, resolved.type, resolved.typeName, true, false);
+            decodeResult = decodeProtoBody(rawBody, resolved.type, resolved.typeName, true, false,
+                captureShareQueryCredentials && resolved.cmd === 92 ? decoded => { sensitiveDecoded = decoded; } : undefined);
             protobufType = decodeResult.protobufType;
         } else if (tsdk.available) {
             const dec = tsdk.decrypt(rawBody);
             if (dec.ok && isCleanProtobufWire(dec.bytes)) {
                 const resolvedDec = resolveRpcType(root, service, method, true, dec.bytes);
-                const attemptDec = decodeProtoBody(dec.bytes, resolvedDec.type, resolvedDec.typeName, true, true);
+                const attemptDec = decodeProtoBody(dec.bytes, resolvedDec.type, resolvedDec.typeName, true, true,
+                    captureShareQueryCredentials && resolvedDec.cmd === 92 ? decoded => { sensitiveDecoded = decoded; } : undefined);
                 if (attemptDec.decodeStatus === 'decoded-tsdk-protobuf' || attemptDec.decodeStatus === 'wire-only') {
                     workingBody = dec.bytes;
                     decrypted = true;
@@ -664,7 +671,8 @@ function analyzeFrame(
             if (!decrypted) {
                 if (isCleanProtobufWire(rawBody)) {
                     const resolvedPlain = resolveRpcType(root, service, method, true, rawBody);
-                    const attemptPlain = decodeProtoBody(rawBody, resolvedPlain.type, resolvedPlain.typeName, true, false);
+                    const attemptPlain = decodeProtoBody(rawBody, resolvedPlain.type, resolvedPlain.typeName, true, false,
+                        captureShareQueryCredentials && resolvedPlain.cmd === 92 ? decoded => { sensitiveDecoded = decoded; } : undefined);
                     if (attemptPlain.decodeStatus === 'decoded-protobuf') {
                         tsdkStatus = 'plaintext';
                         cmd = resolvedPlain.cmd;
@@ -701,7 +709,8 @@ function analyzeFrame(
             tsdkStatus = 'tsdk-unavailable';
             const resolvedPlain = resolveRpcType(root, service, method, true, rawBody);
             const attemptPlain = isCleanProtobufWire(rawBody)
-                ? decodeProtoBody(rawBody, resolvedPlain.type, resolvedPlain.typeName, true, false)
+                ? decodeProtoBody(rawBody, resolvedPlain.type, resolvedPlain.typeName, true, false,
+                    captureShareQueryCredentials && resolvedPlain.cmd === 92 ? decoded => { sensitiveDecoded = decoded; } : undefined)
                 : null;
             if (attemptPlain && attemptPlain.decodeStatus === 'decoded-protobuf') {
                 tsdkStatus = 'plaintext';
@@ -786,6 +795,7 @@ function analyzeFrame(
         decoded: decodeResult.decoded,
         isNoise,
         isYshf,
+        ...(captureShareQueryCredentials && sensitiveDecoded !== undefined ? { sensitiveDecoded } : {}),
     };
 }
 
@@ -1005,6 +1015,76 @@ function pairFrameEvidence(frames: any[]): { rpcPairs: any[]; notifications: any
     return { rpcPairs, notifications, methodSummary };
 }
 
+function shanghaiDateKey(timestampMs: number): string {
+    if (!Number.isFinite(timestampMs) || timestampMs <= 0) return '';
+    const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date(timestampMs));
+    const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+    return `${values.year}-${values.month}-${values.day}`;
+}
+
+function positiveShopGid(value: unknown): string {
+    const text = String(value ?? '').trim();
+    if (!/^[1-9]\d{0,18}$/.test(text)) return '';
+    try { return BigInt(text) <= 9223372036854775807n ? text : ''; } catch { return ''; }
+}
+
+function maskedShopGid(shopGid: string): string {
+    if (shopGid.length < 5) return '••••';
+    return `${shopGid.slice(0, 2)}${'•'.repeat(Math.min(6, shopGid.length - 4))}${shopGid.slice(-2)}`;
+}
+
+function collectYshfFriendShopCandidates(frames: any[], rpcPairs: any[], sessionStartedAtMs: number, nowMs: number): any[] {
+    const today = shanghaiDateKey(nowMs);
+    if (!today) return [];
+
+    const frameBySequence = new Map<number, any>(frames.map(frame => [frame.sequence, frame]));
+    const latestByTarget = new Map<string, any>();
+    for (const pair of rpcPairs) {
+        if (pair.status !== 'paired'
+            || pair.rpcKey !== 'gamepb.activitypb.ActivityService.Operate'
+            || Number(pair.cmd) !== 92
+            || Number(pair.errorCode) !== 0
+            || !pair.request) continue;
+
+        const request = frameBySequence.get(Number(pair.request.sequence));
+        if (!request || request.messageType !== 1 || request.cmd !== 92 || !request.sensitiveDecoded) continue;
+        if (shanghaiDateKey(request.timestampMs) !== today) continue;
+
+        const decoded = request.sensitiveDecoded as any;
+        const params = decoded?.params;
+        const ark = params?.ark_biz_param;
+        const shopGid = positiveShopGid(params?.shop_gid);
+        const arkShopGid = positiveShopGid(ark?.shop_gid);
+        const activityId = String(request.activityId || '');
+        const arkActivityId = String(ark?.activity_id || '');
+        const token = String(ark?.token ?? '').trim();
+        if (!shopGid || shopGid !== arkShopGid || !activityId || activityId !== arkActivityId
+            || !token || token.length > 256 || /\s/.test(token)) continue;
+
+        const targetKey = `${shopGid}\u0000${token}`;
+        const previous = latestByTarget.get(targetKey);
+        if (previous && previous.timestampMs >= request.timestampMs) continue;
+
+        const requestId = [sessionStartedAtMs, request.connectionId, request.clientSeq, request.sequence, request.timestampMs].join('|');
+        const id = crypto.createHash('sha256').update(requestId).digest('hex').slice(0, 24);
+        latestByTarget.set(targetKey, {
+            id,
+            timestamp: request.timestamp,
+            timestampMs: request.timestampMs,
+            requestSequence: request.sequence,
+            connectionId: request.connectionId,
+            clientSeq: request.clientSeq,
+            maskedShopGid: maskedShopGid(shopGid),
+            shopGid,
+            arkToken: token,
+        });
+    }
+
+    return [...latestByTarget.values()].sort((a, b) => b.timestampMs - a.timestampMs || b.requestSequence - a.requestSequence);
+}
+
 function readManifest(sessionDirectory: string): Map<string, any> {
     const manifestPath = path.join(sessionDirectory, 'manifest.jsonl');
     if (!fs.existsSync(manifestPath)) return new Map();
@@ -1018,7 +1098,7 @@ function readManifest(sessionDirectory: string): Map<string, any> {
     return rows;
 }
 
-async function scanHelperSession(inputPath: string) {
+async function scanHelperSessionInternal(inputPath: string, captureShareQueryCredentials = false, nowMs = Date.now()) {
     const sessionDirectory = path.resolve(String(inputPath || '').trim());
     if (!fs.existsSync(sessionDirectory) || !fs.statSync(sessionDirectory).isDirectory()) throw new Error('Helper 会话目录不存在');
     const sessionMetadata = (() => { try { return JSON.parse(fs.readFileSync(path.join(sessionDirectory, 'session.json'), 'utf8')); } catch { return {}; } })();
@@ -1065,7 +1145,7 @@ async function scanHelperSession(inputPath: string) {
                 if (service === 'gamepb.plantpb.PlantService' && method === 'Plant' && messageType === 1) trafficStats.plantRequests++;
                 if (service === 'gamepb.plantpb.PlantService' && method === 'Harvest' && messageType === 1) trafficStats.harvestRequests++;
                 if (service === 'gamepb.itempb.ItemService' && method === 'Sell' && messageType === 1) trafficStats.itemSellRequests++;
-                const frameRecord = analyzeFrame(bytes, gate, filename, manifestRow, root, types, tsdk);
+                const frameRecord = analyzeFrame(bytes, gate, filename, manifestRow, root, types, tsdk, captureShareQueryCredentials);
                 frames.push(frameRecord);
                 const activity = parseFrame(bytes, filename, manifestRow, types);
                 if (activity) activities.push(activity);
@@ -1088,6 +1168,9 @@ async function scanHelperSession(inputPath: string) {
         })();
 
         const { rpcPairs, notifications, methodSummary } = pairFrameEvidence(frames);
+        const shareCandidates = captureShareQueryCredentials
+            ? collectYshfFriendShopCandidates(frames, rpcPairs, startedAtMs, nowMs)
+            : [];
         const frameStats = {
             total: frames.length,
             requests: frames.filter(f => f.messageType === 1).length,
@@ -1104,11 +1187,13 @@ async function scanHelperSession(inputPath: string) {
             gatewayErrors: frames.filter(f => f.messageType === 2 && Number(f.errorCode) !== 0).length,
         };
         const compactFrames = frames.map(frame => {
-            if (!frame.isNoise) return frame;
-            return { ...frame, decoded: null, bodyWire: frame.bodyWire.slice(0, 12) };
+            const publicFrame = { ...frame };
+            delete publicFrame.sensitiveDecoded;
+            if (!publicFrame.isNoise) return publicFrame;
+            return { ...publicFrame, decoded: null, bodyWire: publicFrame.bodyWire.slice(0, 12) };
         });
 
-        return {
+        const session = {
             indexSchemaVersion: EVIDENCE_INDEX_SCHEMA_VERSION,
             source: 'qq-farm-code-helper',
             directory: sessionDirectory,
@@ -1136,9 +1221,20 @@ async function scanHelperSession(inputPath: string) {
             methodSummary,
             resources: resourceManifest,
         };
+        return { session, shareCandidates };
     } finally {
         tsdk.cleanup();
     }
+}
+
+async function scanHelperSession(inputPath: string) {
+    const { session } = await scanHelperSessionInternal(inputPath);
+    return session;
+}
+
+async function extractYshfFriendShopCandidates(inputPath: string, nowMs = Date.now()) {
+    const { shareCandidates } = await scanHelperSessionInternal(inputPath, true, nowMs);
+    return shareCandidates;
 }
 
 async function inspectSingleFrame(inputPath: string, filenameOrSeq: string | number) {
@@ -1190,6 +1286,7 @@ async function inspectSingleFrame(inputPath: string, filenameOrSeq: string | num
 module.exports = {
     EVIDENCE_INDEX_SCHEMA_VERSION,
     scanHelperSession,
+    extractYshfFriendShopCandidates,
     inspectSingleFrame,
     discoverResources,
     decodeEmbedded,

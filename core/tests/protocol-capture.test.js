@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const crypto = require('node:crypto');
 const os = require('node:os');
 const path = require('node:path');
-const { scanHelperSession } = require('../dist/services/helper-protocol-capture');
+const { scanHelperSession, extractYshfFriendShopCandidates } = require('../dist/services/helper-protocol-capture');
 const captureSettings = require('../dist/services/protocol-capture-settings');
 const { mapExternalResources } = require('../dist/services/helper-resource-mappings');
 const { types, loadProto } = require('../dist/utils/proto');
@@ -44,6 +44,9 @@ function makeSession(t) {
 }
 function gateResponse(method, body, seq = 1, service = 'gamepb.activitypb.ActivityService') {
     return Buffer.from(loadedTypes.GateMessage.encode({ meta: { service_name: service, method_name: method, message_type: 2, error_code: 0, server_seq: seq }, body }).finish());
+}
+function gateRequest(method, body, seq, service = 'gamepb.activitypb.ActivityService') {
+    return Buffer.from(loadedTypes.GateMessage.encode({ meta: { service_name: service, method_name: method, message_type: 1, error_code: 0, client_seq: seq }, body }).finish());
 }
 
 test('Helper session scan decodes actual ActivityData and Muge List reply schemas', async t => {
@@ -181,4 +184,71 @@ test('Helper scanner pairs frames strictly by client_seq, separates notification
     assert.equal(inspected.cmd, 93);
     assert.ok(Array.isArray(inspected.detailedWireFields));
     assert.ok(inspected.detailedWireFields.some(f => f.field === 193));
+});
+
+test('share-card probe extracts current-day successful cmd92 credentials while general scan keeps them redacted', async t => {
+    const directory = makeSession(t);
+    const tsdkDir = fs.mkdtempSync(path.join(os.tmpdir(), 'qq-helper-share-probe-'));
+    t.after(() => fs.rmSync(tsdkDir, { recursive: true, force: true }));
+    const { TsdkRuntime } = require('../dist/utils/tsdk-runtime');
+    const tsdk = new TsdkRuntime({ platform: 'qq', accountId: 'share-probe-fixture', dataDir: tsdkDir });
+    await tsdk.init();
+    t.after(() => tsdk.destroy());
+
+    const root = loadedTypes.GetGroupReply.root;
+    const requestType = root.lookupType('gamepb.activitypb.YshfShopQueryRequest');
+    const replyType = root.lookupType('gamepb.activitypb.ActivityOperateReply');
+    const tokenOne = 'a'.repeat(36);
+    const tokenTwo = 'b'.repeat(36);
+    const targetOne = '987654321';
+    const targetTwo = '987654322';
+    const encodeRequest = (gid, token) => tsdk.transform(Buffer.from(requestType.encode({
+        activity_id: '2026111708',
+        cmd: 92,
+        params: { shop_gid: gid, ark_biz_param: { activity_id: '2026111708', shop_gid: gid, token } },
+    }).finish()), false);
+    const encodeReply = gid => Buffer.from(replyType.encode({
+        activity_id: '2026111708',
+        operate_type: 92,
+        yshf_shop: { quote: { shop: { gid, name: 'friend', level: 1 }, base_price: '120', bonus_price: '30', quota: '8000' }, can_sell: true },
+    }).finish());
+    const frameRows = [];
+    const addCall = (sequence, clientSeq, timestampMs, gid, token, errorCode = 0, includeResponse = true) => {
+        const requestFile = `${String(sequence).padStart(6, '0')}-send.bin`;
+        const requestBytes = gateRequest('Operate', encodeRequest(gid, token), clientSeq);
+        fs.writeFileSync(path.join(directory, requestFile), requestBytes);
+        frameRows.push({ sequence, connection_id: 1, timestamp_ms: timestampMs, direction: 'client_to_server', file: requestFile, size: requestBytes.length });
+        if (includeResponse) {
+            const responseFile = `${String(sequence + 1).padStart(6, '0')}-recv.bin`;
+            const responseBytes = Buffer.from(loadedTypes.GateMessage.encode({
+                meta: { service_name: 'gamepb.activitypb.ActivityService', method_name: 'Operate', message_type: 2, error_code: errorCode, client_seq: clientSeq, server_seq: clientSeq },
+                body: encodeReply(gid),
+            }).finish());
+            fs.writeFileSync(path.join(directory, responseFile), responseBytes);
+            frameRows.push({ sequence: sequence + 1, connection_id: 1, timestamp_ms: timestampMs + 20, direction: 'server_to_client', file: responseFile, size: responseBytes.length });
+        }
+    };
+
+    const now = Date.parse('2026-12-01T04:00:00.000Z');
+    addCall(1, 101, Date.parse('2026-12-01T03:50:00.000Z'), targetOne, tokenOne);
+    addCall(3, 102, Date.parse('2026-12-01T03:55:00.000Z'), targetOne, tokenOne);
+    addCall(5, 103, Date.parse('2026-12-01T03:56:00.000Z'), targetTwo, tokenTwo);
+    addCall(7, 104, Date.parse('2026-11-30T15:50:00.000Z'), '987654323', 'c'.repeat(36));
+    addCall(9, 105, Date.parse('2026-12-01T03:57:00.000Z'), '987654324', 'd'.repeat(36), 17);
+    addCall(11, 106, Date.parse('2026-12-01T03:58:00.000Z'), '987654325', 'e'.repeat(36), 0, false);
+    fs.writeFileSync(path.join(directory, 'manifest.jsonl'), `${frameRows.map(row => JSON.stringify(row)).join('\n')}\n`);
+
+    const candidates = await extractYshfFriendShopCandidates(directory, now);
+    assert.equal(candidates.length, 2);
+    assert.equal(candidates[0].shopGid, targetTwo);
+    assert.equal(candidates[0].arkToken, tokenTwo);
+    assert.equal(candidates[1].shopGid, targetOne);
+    assert.equal(candidates[1].arkToken, tokenOne);
+    assert.equal(candidates[1].requestSequence, 3);
+
+    const generalScan = await scanHelperSession(directory);
+    assert.equal(generalScan.frames.find(frame => frame.sequence === 3).decoded.params.ark_biz_param.token, '[redacted]');
+    const serializedScan = JSON.stringify(generalScan);
+    assert.equal(serializedScan.includes(tokenOne), false);
+    assert.equal(serializedScan.includes(targetOne), false);
 });

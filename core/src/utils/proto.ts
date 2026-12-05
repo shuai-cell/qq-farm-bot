@@ -33,6 +33,7 @@ async function loadProto(): Promise<void> {
         getResourcePath('proto', 'taskpb.proto'),
         getResourcePath('proto', 'itempb.proto'),
         getResourcePath('proto', 'emailpb.proto'),
+        getResourcePath('proto', 'giftcode.proto'),
         getResourcePath('proto', 'mallpb.proto'),
         getResourcePath('proto', 'mysteryshoppb.proto'),
         getResourcePath('proto', 'redpacketpb.proto'),
@@ -239,7 +240,12 @@ async function loadProto(): Promise<void> {
     types.ClientReportProgressRequest = root.lookupType('gamepb.taskpb.ClientReportProgressRequest');
     types.ClientReportProgressReply = root.lookupType('gamepb.taskpb.ClientReportProgressReply');
 
+    // 口令兑换（成功回包为空，奖励邮件单独确认）
+    types.RedeemGiftCodeRequest = root.lookupType('gamepb.giftcode.RedeemGiftCodeRequest');
+    types.RedeemGiftCodeReply = root.lookupType('gamepb.giftcode.RedeemGiftCodeReply');
+
     // 邮箱
+    types.NewEmailNotify = root.lookupType('gamepb.emailpb.NewEmailNotify');
     types.GetEmailListRequest = root.lookupType('gamepb.emailpb.GetEmailListRequest');
     types.GetEmailListReply = root.lookupType('gamepb.emailpb.GetEmailListReply');
     types.ClaimEmailRequest = root.lookupType('gamepb.emailpb.ClaimEmailRequest');

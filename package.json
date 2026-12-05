@@ -5,7 +5,7 @@
   "scripts": {
     "dev:core": "pnpm build:contract && pnpm -C core dev",
     "dev:web": "pnpm -C web dev",
-    "dev": "pnpm build:web && pnpm dev:core",
+    "dev": "pnpm -C web build && pnpm -C packages/session-contract prepare:dist && pnpm -C packages/session-contract build && pnpm -C core dev",
     "lint": "pnpm lint:core && pnpm lint:web",
     "lint:core": "pnpm -C core lint",
     "lint:web": "pnpm -C web lint",

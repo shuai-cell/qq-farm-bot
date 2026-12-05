@@ -26,6 +26,7 @@ const { readWebBuildInfo } = require('./web-version');
 const { mountWxLoginRoutes } = require('./wx-login-routes');
 const { mountQqLoginRoutes } = require('./qq-login-routes');
 const { mountProtocolCaptureRoutes } = require('./protocol-capture-routes');
+const { mountPluginRoutes } = require('./plugin-routes');
 const {
     setupSocketIO,
     emitRealtimeStatus: _emitStatus,
@@ -144,6 +145,7 @@ function startAdminServer(dataProvider: any): void {
     mountCommerceRoutes(app, ctx);
     mountSystemUpdateRoutes(app, ctx);
     mountProtocolCaptureRoutes(app, ctx);
+    mountPluginRoutes(app, ctx);
 
     // SPA fallback
     app.get('*', (req: any, res: any) => {

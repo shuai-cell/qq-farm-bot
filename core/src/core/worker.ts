@@ -1113,6 +1113,9 @@ async function handleApiCall(msg: any): Promise<void> {
                 case 'getDailyGiftOverview':
                     result = await getDailyGiftOverview(args[0] === true);
                     break;
+                case 'redeemGiftCode':
+                    result = await require('../services/gift-code').redeemGiftCode(args[0], args[1]);
+                    break;
                 case 'getRanchActivityDirectorySnapshot':
                     result = await require('../services/activity-center').getRanchActivityDirectorySnapshot();
                     break;

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core'
 import { NTooltip } from 'naive-ui/es/tooltip'
-import { nextTick, onMounted, ref, watch } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { createResizeObserverFrame } from '@/utils/resize-observer'
 
 defineOptions({ inheritAttrs: false })
 
@@ -36,12 +37,14 @@ function setShow(value: boolean) {
   show.value = value && overflowing.value
 }
 
-useResizeObserver(content, measureOverflow)
-onMounted(measureOverflow)
+const overflowMeasurement = createResizeObserverFrame(measureOverflow)
+useResizeObserver(content, overflowMeasurement.schedule)
+onMounted(overflowMeasurement.schedule)
+onUnmounted(overflowMeasurement.stop)
 watch(() => [props.text, props.lines], async () => {
   show.value = false
   await nextTick()
-  measureOverflow()
+  overflowMeasurement.schedule()
 })
 
 function toggle() {

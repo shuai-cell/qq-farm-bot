@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { computed, nextTick, provide, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import MobileBottomNav from '@/components/MobileBottomNav.vue'
 import PageHeader from '@/components/PageHeader.vue'
@@ -9,6 +9,7 @@ import Sidebar from '@/components/Sidebar.vue'
 import { SPACE_TRANSITION_STYLE, spaceTransition } from '@/components/space-transition'
 import SpaceTransition from '@/components/SpaceTransition.vue'
 import { useAppStore } from '@/stores/app'
+import { createResizeObserverFrame, syncScrollbarWidth } from '@/utils/resize-observer'
 
 const appStore = useAppStore()
 const route = useRoute()
@@ -21,13 +22,8 @@ const scrollEl = ref<HTMLElement | null>(null)
 const pageTabsTarget = ref<HTMLElement | null>(null)
 provide('page-tabs-target', pageTabsTarget)
 
-function measureScrollbar() {
-  const el = scrollEl.value
-  if (!el)
-    return
-  // 页头右边缘与滚动区对齐：经典滚动条占位时让出它的宽度，悬浮滚动条（手机）为 0。
-  el.parentElement?.style.setProperty('--scrollbar-w', `${Math.max(0, el.offsetWidth - el.clientWidth)}px`)
-}
+// 页头右边缘与滚动区对齐；延至下一帧且仅在宽度变化时写入，避免 observer 内触发布局反馈。
+const scrollbarMeasurement = createResizeObserverFrame(() => syncScrollbarWidth(scrollEl.value))
 
 function onPageScroll(event: Event) {
   scrolled.value = (event.target as HTMLElement).scrollTop > 2
@@ -37,9 +33,10 @@ watch(() => route.fullPath, async () => {
   scrolled.value = false
   await nextTick()
   scrollEl.value?.scrollTo({ top: 0 })
-  measureScrollbar()
+  scrollbarMeasurement.schedule()
 }, { immediate: true })
-useResizeObserver(scrollEl, measureScrollbar)
+useResizeObserver(scrollEl, scrollbarMeasurement.schedule)
+onUnmounted(scrollbarMeasurement.stop)
 </script>
 
 <template>

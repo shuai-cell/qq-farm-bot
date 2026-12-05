@@ -2,6 +2,7 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import { getApiErrorMessage } from '@/api'
 import { useToastStore } from '@/stores/toast'
+import { isResizeObserverLoopNotification } from '@/utils/resize-observer'
 import App from './App.vue'
 import router from './router'
 import '@unocss/reset/tailwind.css'
@@ -17,16 +18,21 @@ app.use(router)
 // Global Error Handling
 const toast = useToastStore()
 
-app.config.errorHandler = (err: any, _instance, info) => {
+app.config.errorHandler = (err: unknown, _instance, info) => {
+  if (isResizeObserverLoopNotification(err))
+    return
+
   console.error('全局 Vue 错误:', err, info)
   const message = getApiErrorMessage(err, String(err))
-  if (message.includes('ResizeObserver loop'))
-    return
   toast.error(`应用错误: ${message}`)
 }
 
 window.addEventListener('unhandledrejection', (event) => {
   const reason = event.reason
+  if (isResizeObserverLoopNotification(reason)) {
+    event.preventDefault()
+    return
+  }
   if (reason && typeof reason === 'object' && 'isAxiosError' in reason)
     return
 
@@ -36,6 +42,9 @@ window.addEventListener('unhandledrejection', (event) => {
 })
 
 window.onerror = (message, _source, _lineno, _colno, error) => {
+  if (isResizeObserverLoopNotification({ type: 'error', message, error }))
+    return true
+
   console.error('Global Error:', message, error)
   if (String(message).includes('Script error'))
     return
