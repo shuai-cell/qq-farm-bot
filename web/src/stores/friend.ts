@@ -105,11 +105,13 @@ export const useFriendStore = defineStore('friend', () => {
     loading.value = false
     friendsListState.value = 'unloaded'
     friendsError.value = ''
+    resetFriendLandState()
   }, { flush: 'sync' })
   const friendLands = ref<Record<string, any[]>>({})
   const friendLandsLoading = ref<Record<string, boolean>>({})
   const friendLandsError = ref<Record<string, string>>({})
   const friendLandsLoaded = ref<Record<string, boolean>>({})
+  const friendSocialEvents = ref<Record<string, any[] | null>>({})
   const friendCareer = ref<Record<string, CareerHarvestSteal | null>>({})
   const blacklist = ref<BlacklistItem[]>([])
   const interactRecords = ref<any[]>([])
@@ -501,6 +503,7 @@ export const useFriendStore = defineStore('friend', () => {
         const lands = applyFriendLandOverlay(key, res.data.data.lands || [])
         const summary = res.data.data.summary || null
         friendLands.value[key] = lands
+        friendSocialEvents.value = { ...friendSocialEvents.value, [key]: Array.isArray(res.data.data.socialEvents) ? res.data.data.socialEvents : null }
         friendCareer.value = { ...friendCareer.value, [key]: res.data.data.career || null }
         syncFriendPlantSummary(key, lands, summary)
         return true
@@ -532,6 +535,7 @@ export const useFriendStore = defineStore('friend', () => {
     friendLandsLoading.value = {}
     friendLandsError.value = {}
     friendLandsLoaded.value = {}
+    friendSocialEvents.value = {}
     friendCareer.value = {}
     friendLandOverlays.value = {}
   }
@@ -770,6 +774,7 @@ export const useFriendStore = defineStore('friend', () => {
     friendsListState,
     friendsError,
     friendLands,
+    friendSocialEvents,
     friendLandsLoading,
     friendLandsError,
     friendLandsLoaded,

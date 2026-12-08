@@ -73,6 +73,23 @@ watch(currentAccountId, () => {
 })
 const farmingLandId = ref<number | null>(null)
 const manualRefreshing = ref(false)
+const socialCleanupPending = ref(false)
+
+async function cleanOwnFarmSocialItems() {
+  if (!currentAccountId.value || socialCleanupPending.value || cleanableFarmSocialEvents.value.length === 0)
+    return
+  socialCleanupPending.value = true
+  try {
+    await farmStore.operate(currentAccountId.value, 'clear')
+    toast.success('特殊道具已触发清理')
+  }
+  catch (error: any) {
+    toast.error(error?.message || '特殊道具清理失败')
+  }
+  finally {
+    socialCleanupPending.value = false
+  }
+}
 const confirmVisible = ref(false)
 const confirmConfig = ref({
   title: '',
@@ -800,7 +817,8 @@ onUnmounted(() => {
             <div v-if="cleanableFarmSocialEvents.length > 0" class="mb-4 flex flex-wrap items-center justify-between gap-2 border border-emerald-200 rounded-xl bg-emerald-50/85 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-100">
               <span class="flex items-center gap-2">
                 <span class="i-carbon-pedestrian-child" />
-                好友放置了 {{ cleanableFarmSocialEventNames }}，可一键务农，或选择土地后务农清理。
+                自家农场存在：{{ cleanableFarmSocialEventNames }}。
+                <NButton size="tiny" type="success" :loading="socialCleanupPending" :disabled="socialCleanupPending" @click="cleanOwnFarmSocialItems">立即触发清理</NButton>
               </span>
             </div>
             <div ref="gridEl" class="farm-grid" :class="{ 'is-selecting': selecting }" :style="{ gridTemplateColumns: `repeat(${gridColumns}, minmax(0, 1fr))` }">

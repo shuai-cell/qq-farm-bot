@@ -327,7 +327,9 @@ async function runFarmOperation(
 
     const state = getUserState();
     const status = analyzeLands(lands, isFirstFarmCheck, state.gid);
-    const socialEventItemIds: number[] = getCleanableFarmSocialEventItemIds(landsReply);
+    const socialEventItemIds: number[] = automatic && !isAutomationOn('farm_auto_clean_social_items')
+        ? []
+        : getCleanableFarmSocialEventItemIds(landsReply);
     const hasTargetLandId = targetLandIdInput !== null
         && targetLandIdInput !== undefined
         && String(targetLandIdInput).trim() !== '';
@@ -384,13 +386,9 @@ async function runFarmOperation(
             }
             const targetNeedsFarming = farmingLandIds.includes(targetLandId);
             farmingLandIds = targetNeedsFarming || socialEventItemIds.length > 0 ? [targetLandId] : [];
-        } else if (socialEventItemIds.length > 0 && farmingLandIds.length === 0) {
-            // 青蛙属于农场级事件，但 Farming 仍需携带一块有效作物地；官方单点抓包也是该结构。
-            const fallbackLandId = status.growing[0] || status.harvestable[0] || status.dead[0] || 0;
-            if (fallbackLandId > 0) farmingLandIds = [fallbackLandId];
         }
 
-        if (!skipOwnWeedBug && farmingLandIds.length > 0) {
+        if ((!skipOwnWeedBug || socialEventItemIds.length > 0) && (farmingLandIds.length > 0 || socialEventItemIds.length > 0)) {
             fertilizerSnapshot = undefined;
             try {
                 await farming(farmingLandIds, socialEventItemIds);
@@ -399,7 +397,7 @@ async function runFarmOperation(
                 if (status.needBug.length) parts.push(`虫${status.needBug.length}`);
                 if (status.needWater.length) parts.push(`水${status.needWater.length}`);
                 if (status.needInteractionCleanup.length) parts.push(`道具${status.needInteractionCleanup.length}`);
-                if (socialEventItemIds.length) parts.push(`青蛙${socialEventItemIds.length}`);
+                if (socialEventItemIds.length) parts.push(`特殊道具${socialEventItemIds.length}`);
                 actions.push(hasTargetLandId
                     ? `单点务农#${targetLandId}${parts.length ? `(${parts.join('/')})` : ''}`
                     : `一键务农${parts.join('/')}`);

@@ -482,6 +482,15 @@ export async function getFriendLandsDetail(friendGid: number, propagateErrors: b
         const enterReply: any = await enterFriendFarm(friendGid);
         entered = true;
         const lands: any[] = enterReply.lands || [];
+        let socialEvents: any[] = [];
+        try {
+            const currentEvents = await getFriendFarmSocialEvents(friendGid);
+            socialEvents = currentEvents.map((event: any) => {
+                const itemId = toNum(event?.item_id);
+                const item = getItemById(itemId);
+                return { itemId, itemName: String(item?.name || `道具${itemId}`), visitorGid: String(event?.visitor_gid || ''), occurredAt: String(event?.timestamp || ''), cleanable: false };
+            }).filter((event: any) => event.itemId > 0);
+        } catch { /* 好友土地详情仍可用；事件状态单独作为未知呈现 */ }
         const state: any = getUserState();
         const plantBlacklist: number[] = getPlantBlacklist(state.accountId);
         const analyzed: AnalyzeResult = analyzeFriendLands(lands, state.gid, '', { plantBlacklist });
@@ -497,6 +506,7 @@ export async function getFriendLandsDetail(friendGid: number, propagateErrors: b
         return {
             lands: landsList,
             summary: analyzed,
+            socialEvents,
             career: await getCareerInfoOrNull(friendGid, propagateErrors),
         };
     } catch (error) {

@@ -52,6 +52,7 @@ export interface AutomationConfig {
   friend_help?: boolean
   friend_bad?: boolean
   friend_auto_place_social_items?: boolean
+  farm_auto_clean_social_items?: boolean
   friend_help_exp_limit?: boolean
   friend_help_protect_dog_ignore_exp_limit?: boolean
   fertilizer_gift?: boolean

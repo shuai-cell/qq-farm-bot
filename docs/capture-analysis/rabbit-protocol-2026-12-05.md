@@ -2,7 +2,23 @@
 
 本次只离线读取录制抓包及官方源码工作副本；未连接真实账号、未修改官方源、proto 或业务文件。本文用 `SELF`、`FRIEND` 和 `ITEM_UID` 替代账号及背包实例标识，不记录凭据、账号标识值、头像或昵称。
 
-## 最新结论：独立二进制会话 N#（2026-12-05 23:49–23:53 +08:00）
+## 本次新增帧：好友放置到自家、随后自家清理（2026-12-08 22:26–22:27 +08:00）
+
+本节只分析原先基线截止帧 `000258` 之后的新增帧；没有把基线帧纳入本次动作时间线。输入为 `session-1796739320392` 的连续帧，按文件序号标为 `S#`（例如 `S#404` = `000404-recv.bin`），与下文历史帧列表 `#N`、SAZ `#N` 及独立二进制会话 `N#` 分开编号。账号和好友标识统一用 `SELF` / `FRIEND`，不记录 gid、昵称、头像或凭据。
+
+| 时间（Asia/Shanghai） | 新增帧 | 方向 / 接口 | 观察到的动作与结果 | 证据 |
+| --- | --- | --- | --- | --- |
+| 22:26:58.229 | S#404 | 服务端通知 `FarmSocialEventsNotify` | 通知的农场主为 `SELF`；其中新增一条 `item_id=6011` 兔子事件，放置者为 `FRIEND`。事件 field 4 与 field 3 相差 259200 秒（72 小时）。 | A：完整通知帧解码 |
+| 22:27:02.122 | S#408 | 客户端请求 `gamepb.plantpb.PlantService.Farming`，`client_seq=189` | `host_gid=SELF`，field 5 packed 社交事件 ID 为 `[6011]`；未携带土地 ID，field 3、4 显式为 `0`。这是自家农场级兔子清理请求。 | A：请求帧完整解密、protobuf 解码 |
+| 22:27:02.131 | S#409 | 服务端响应 `PlantService.Farming`，`client_seq=189` | `error_code=0`；`social_event_rewards` 包含 `item_id=6011`，奖励 `item_id=1101 ×30`。 | A：回包与请求按 seq 配对 |
+| 22:27:02.133 | S#410 | 服务端通知 `ItemNotify` | 收到物品增加通知，与 Farming 回包所列奖励相符。 | A：通知帧 |
+| 22:27:02.134 | S#411 | 服务端通知 `FarmSocialEventsNotify` | 通知仅带 `host_gid=SELF`，`social_events` 列表为空，确认自家农场该社交事件已清空。 | A：完整通知帧；本地 proto 注释说明空列表表示清空 |
+
+**流程判定：**抓包直接记录了“好友兔子事件到达自家农场 → 客户端以 `Farming` field 5 指定 `6011` 清理 → 服务端成功并发放奖励 → 自家社交事件列表清空”。S#404 是服务端的放置结果通知，没有对应好友端 `ItemService.Use` 请求，因此“由好友在 UI 主动点击放置”的具体客户端操作由用户描述补充，不能从本组通知单独还原好友端请求帧。清理请求、成功回包和清空通知均为本次新增帧，未用历史基线帧补齐。
+
+时间取各批次 `manifest.json` 的帧文件 mtime（Asia/Shanghai），不是解码器观察时间；S#404 至清理请求 S#408 相隔约 3.9 秒，帧编号和 `client_seq` 仅在本 session 内有效。S#405 `InteractNewRecordNotify`、S#407 `CloseFriendIntimacyChangeNotify` 是同一批新增的伴随通知，不作为兔子清理成功的核心证据。新增证据由项目[通用解码器](../../tools/decode-latest-protocols.js)的 `--all` 路径从基线之后的增量帧解码；S#404 来自增量批次 `0053`，S#408–S#411 来自 `0054`。未修改 proto、业务实现或原始捕获文件。
+
+## 历史基线：独立二进制会话 N#（2026-12-05 23:49–23:53 +08:00）
 
 新增输入为本机 `D:\0lishuai\download\protocol-captures\session-1796485702421`，仅离线读取 `manifest.jsonl` 及其中列出的顶层 `.bin`。未读取握手目录、握手 URL、token 或登录请求业务体；SELF 锚仅取 N#3 登录回包的 `BasicInfo` 数字 gid 路径，输出前转换为标签。
 

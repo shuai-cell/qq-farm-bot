@@ -78,7 +78,7 @@ async function farming(landIds: number[], socialEventItemIds: Array<number | str
 
 /**
  * 自家单点/一键务农。官方抓包会显式编码两个值为 0 的场景字段；不能依赖 proto3 默认省略。
- * 青蛙使坏瓶属于农场级社交事件，存在时还会以 packed int64 写入 field 5。
+ * 农场级特殊互动道具清理时以 packed int64 写入 field 5；该类请求无需携带土地 ID。
  * 好友帮助务农使用 field_4=2，由 friend/api.ts 单独编码。
  */
 function encodeOwnFarmingRequest(

@@ -236,14 +236,18 @@ test('own Farming request keeps the two explicit zero-valued scene fields', asyn
     );
 });
 
-test('frog cleanup matches captured single-land and one-click Farming bytes', async () => {
+test('farm-level social-item cleanup matches captured Farming bytes', async () => {
     await loadProto();
     const { encodeOwnFarmingRequest } = require('../dist/services/farm/api');
 
+    const farmLevelOnlyBody = encodeOwnFarmingRequest([], 1009631504, [5005]);
+    assert.equal(Buffer.from(farmLevelOnlyBody).toString('hex'), '109082b7e103180020002a028d27');
+    const farmLevelOnly = types.FarmingRequest.decode(farmLevelOnlyBody);
+    assert.deepEqual(farmLevelOnly.land_ids, []);
+    assert.deepEqual(Array.from(farmLevelOnly.social_event_item_ids, value => Number(value)), [5005]);
+
     const singleBody = encodeOwnFarmingRequest([9], 1009631504, [5005]);
     assert.equal(Buffer.from(singleBody).toString('hex'), '0a0109109082b7e103180020002a028d27');
-    const single = types.FarmingRequest.decode(singleBody);
-    assert.deepEqual(Array.from(single.social_event_item_ids, value => Number(value)), [5005]);
 
     const oneClickBody = encodeOwnFarmingRequest([3, 6, 12, 14, 17, 22], 1009631504, [5005]);
     assert.equal(Buffer.from(oneClickBody).toString('hex'), '0a0603060c0e1116109082b7e103180020002a028d27');

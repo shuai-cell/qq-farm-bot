@@ -60,6 +60,7 @@ const DEFAULT_ACCOUNT_CONFIG: AccountConfig = {
         friend_help: true,
         friend_bad: true,
         friend_auto_place_social_items: false,
+        farm_auto_clean_social_items: false,
         friend_help_protect_dog_ignore_exp_limit: true,
         task: true,
         fertilizer_gift: false,

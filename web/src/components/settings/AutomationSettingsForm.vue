@@ -198,6 +198,9 @@ const ranchFeedStages = [
               <BaseSwitch v-model="settings.automation.farm_push" class="automation-setting-item" label="推送触发巡田" />
             </div>
             <div class="automation-setting-item">
+              <BaseSwitch v-model="settings.automation.farm_auto_clean_social_items" class="automation-setting-item" label="自动触发特殊道具（自己）" />
+            </div>
+            <div class="automation-setting-item">
               <BaseSwitch v-model="settings.automation.skip_own_weed_bug" class="automation-setting-item" label="巡田时跳过一键务农" />
             </div>
             <div class="automation-setting-item">
