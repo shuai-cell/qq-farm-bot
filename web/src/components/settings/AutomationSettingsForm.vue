@@ -56,6 +56,7 @@ const ranchSwitches = [
   ['ranch_sell', '自动出售产物'],
   ['ranch_market_organic_poop', '集市粑粑兑换有机化肥'],
   ['ranch_market_organic_pinecone', '集市松果兑换有机化肥'],
+  ['ranch_market_coupon_pinecone', '集市松果兑换金券'],
   ['ranch_clean', '自动清理'],
   ['ranch_grass', '自动补充牧草'],
   ['ranch_grass_buy', '牧草不足时购买（金券）'],
@@ -121,7 +122,7 @@ const ranchFeedStages = [
               />
             </div>
             <div class="col-span-full text-xs text-gray-500 dark:text-gray-400">
-              两种兑换可独立开启；松果按 8 小时、4 小时、1 小时兑换，粑粑按 4 小时、1 小时兑换。到访或货币到账后排队，登录、重连和日常巡查时核对集市状态。
+              三种兑换可独立开启；松果优先按 8 小时、4 小时、1 小时兑换有机化肥，剩余松果最后兑换金券；粑粑按 4 小时、1 小时兑换有机化肥。到访或货币到账后排队，登录、重连和日常巡查时核对集市状态。
             </div>
             <div class="automation-setting-item">
               <BaseInput v-model.number="settings.automation.ranch_grass_threshold_percent" class="w-full" label="牧草余量不超过（%）时补充" type="number" min="1" max="100" step="1" :disabled="!settings.automation.ranch_grass" />

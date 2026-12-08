@@ -39,15 +39,16 @@ const PATROL_SLICE_MS = 5000;
 const SCENE_REENTRY_MS = 20_000;
 const FRIEND_STATUS_FRESH_MS = 10_000;
 const FRIEND_ENTRY_RETRY_MS = 30 * 60_000;
+// 金券使用化肥兑换后的剩余松果，始终排在最后。
 const MARKET_EXCHANGES = [
-    { currencyId: 7002, rewardPriority: [80012, 80011], minBalance: 3n },
-    { currencyId: 1008, rewardPriority: [80013, 80012, 80011], minBalance: 1n },
-].map(exchange => ({ ...exchange, key: RANCH_MARKET_SWITCH_BY_CURRENCY[exchange.currencyId] }));
+    { currencyId: 7002, rewardPriority: [80012, 80011], key: RANCH_MARKET_SWITCH_BY_CURRENCY[7002] },
+    { currencyId: 1008, rewardPriority: [80013, 80012, 80011], key: RANCH_MARKET_SWITCH_BY_CURRENCY[1008] },
+    { currencyId: 1008, rewardPriority: [1007], key: 'ranch_market_coupon_pinecone' },
+];
 type MarketRotation = { periodDay: string; roundIndex: number; startsAt: number; endsAt: number; present: boolean };
 let marketCheckPending = true;
 let marketRunId = 0;
 let lastMarketRotation: MarketRotation | null = null;
-const lastMarketBalances = new Map<number, bigint>();
 
 function resetCycle(keepFriendProgress = false): void {
     completedPhases.clear();
@@ -146,7 +147,8 @@ function getRoutineState(): any {
     const routineDue = work || auto.ranch_activate_shed && shedCheckPending || auto.ranch_illustrated && pendingBookKinds.size > 0
         || auto.ranch_task && due(daily.getTaskRoutineState())
         || auto.ranch_daily_benefit && due(daily.getBenefitRoutineState());
-    const pending = routineDue || isRanchMarketEnabled(auto) && marketCheckPending;
+    // 仅开启集市兑换时也按巡查间隔核对，补足丢失的到访/到账通知。
+    const pending = routineDue || isRanchMarketEnabled(auto);
     return {
         doneToday: !pending,
         nextCheckAt: pending ? nextCheckAt : Math.min(strokeReset || Infinity, mosquitoReset || Infinity),
@@ -311,11 +313,6 @@ async function run(options: { farmDeadline?: () => number; canContinue?: () => b
             if (isRanchMarketEnabled(auto) && marketCheckPending) completedPhases.delete('market-organic');
             await phase('market-organic', async () => {
                 if (!isRanchMarketEnabled(getAutomation())) return;
-                const stockReady = MARKET_EXCHANGES.some(({ key, currencyId, minBalance }) => {
-                    const stock = available(currencyId);
-                    return enabled(key) && stock >= minBalance && stock > (lastMarketBalances.get(currencyId) ?? 0n);
-                });
-                if (!marketCheckPending && !stockReady && marketIsOpen(lastMarketRotation)) return;
                 checkpoint(true);
                 const runId = marketRunId;
                 const rawRotation = await readMarketRotation();
@@ -344,7 +341,6 @@ async function run(options: { farmDeadline?: () => number; canContinue?: () => b
                         }
                     }
                 } else if (current) rotation = null;
-                for (const { currencyId } of MARKET_EXCHANGES) lastMarketBalances.set(currencyId, available(currencyId));
                 // 旧一轮结束时保留执行期间收到的到访或到账待办。
                 if (runId === marketRunId) {
                     lastMarketRotation = rotation;
@@ -603,7 +599,6 @@ module.exports = {
         requestMarketCheck();
         nextCheckAt = 0;
         lastMarketRotation = null;
-        lastMarketBalances.clear();
         friendRetryAt.clear();
         shedCheckPending = true;
         shedNotifyRevision++;

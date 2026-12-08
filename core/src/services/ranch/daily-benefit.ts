@@ -3,17 +3,18 @@ export {};
 const { rpc, inScene } = require('./transport');
 const { quantity, itemDto, signature, error } = require('./model');
 const reservations = require('./operation-state');
-const GOODS_ID = '2001';
+const GOODS_ID = '2013';
 let cached: any = null;
 const { getSystemDateKey } = require('../../utils/utils');
 const dateKey = () => getSystemDateKey();
 
 async function read(): Promise<any> {
-    const reply = await rpc('canShop', { slot_type: 6, is_manual_open: true, global_scene_id: 2 });
-    const good = reply.goods_list.find((entry: any) => quantity(entry.goods_id) === GOODS_ID);
+    const reply = await rpc('canShop', { slot_type: 6, is_manual_open: false, global_scene_id: 2 });
+    const good = (reply.goods_list || []).find((entry: any) => quantity(entry.goods_id) === GOODS_ID);
     const limit = good?.purchase_limit;
     const claimed = !!limit && limit.limit_type === 1 && quantity(limit.limit_count) === '1' && BigInt(quantity(limit.bought_count)) >= 1n;
-    const available = !!good && good.is_free && !!good.price && BigInt(quantity(good.price.count)) === 0n
+    const priceIsFree = good?.price == null || BigInt(quantity(good.price.count)) === 0n;
+    const available = !!good && good.is_free && priceIsFree
         && limit?.limit_type === 1 && quantity(limit.limit_count) === '1'
         && good.is_available && !good.is_owned && !good.ad_only && !good.share?.share_only && good.reward_items.length > 0;
     cached = { dateKey: dateKey(), claimed, available: available && !claimed, hasGift: !!good, rewards: (good?.reward_items || []).map(itemDto) };
