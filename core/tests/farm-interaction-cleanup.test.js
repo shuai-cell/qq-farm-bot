@@ -5,6 +5,7 @@ const { loadProto, types } = require('../dist/utils/proto');
 const {
     analyzeLands,
     buildLandDetail,
+    buildFarmSocialEventDetails,
     getCleanableFarmSocialEventItemIds,
 } = require('../dist/services/farm/land-analysis');
 const { getMutantEffectById } = require('../dist/config/gameConfig');
@@ -29,6 +30,15 @@ function growingLand(id, itemId = 0, status = {}) {
         },
     };
 }
+
+test('own farm special-item details include the rabbit and cleanup action', () => {
+    const details = buildFarmSocialEventDetails([{ item_id: 6011, visitor_gid: 9002 }]);
+    assert.equal(details.length, 1);
+    assert.equal(details[0].itemId, '6011');
+    assert.equal(details[0].itemName, '小兔子');
+    assert.equal(details[0].cleanable, true);
+    assert.deepEqual(getCleanableFarmSocialEventItemIds([{ item_id: 6011 }]), [6011]);
+});
 
 test('own farm cleanup selects golden beetles, footballs and active clouds only', () => {
     const status = analyzeLands([

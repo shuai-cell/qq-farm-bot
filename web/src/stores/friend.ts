@@ -130,7 +130,8 @@ export const useFriendStore = defineStore('friend', () => {
     updatedAt: number
   }>>({})
   const FRIEND_LAND_OVERLAY_TTL_MS = 15 * 60 * 1000
-  let friendLandRequestSequence = 0
+  let friendLandRequestEpoch = 0
+  const friendLandRequestSequenceByKey = new Map<string, number>()
   let interactionItemsRequestSequence = 0
 
   function normalizeLandId(value: unknown) {
@@ -487,17 +488,22 @@ export const useFriendStore = defineStore('friend', () => {
   async function fetchFriendLands(accountId: string, friendId: string) {
     if (!accountId || !friendId)
       return false
-    const sequence = ++friendLandRequestSequence
     const key = String(friendId)
+    const epoch = friendLandRequestEpoch
+    const sequence = (friendLandRequestSequenceByKey.get(key) || 0) + 1
+    friendLandRequestSequenceByKey.set(key, sequence)
+    const isCurrentRequest = () => epoch === friendLandRequestEpoch && sequence === friendLandRequestSequenceByKey.get(key)
     friendLandsLoading.value[key] = true
     friendLandsError.value[key] = ''
     friendLandsLoaded.value[key] = false
+    // 进入刷新状态就清除上次结果；失败/空状态不得继承另一轮的徽标。
+    friendSocialEvents.value = { ...friendSocialEvents.value, [key]: null }
     try {
-      const res = await api.get(`/api/friend/${key}/lands`, {
+      const res = await api.get(`/api/friend/${encodeURIComponent(key)}/lands`, {
         headers: { 'x-account-id': accountId },
         skipErrorToast: true,
       } as any)
-      if (sequence !== friendLandRequestSequence)
+      if (!isCurrentRequest())
         return false
       if (res.data.ok) {
         const lands = applyFriendLandOverlay(key, res.data.data.lands || [])
@@ -509,20 +515,22 @@ export const useFriendStore = defineStore('friend', () => {
         return true
       }
       friendLands.value[key] = []
+      friendSocialEvents.value = { ...friendSocialEvents.value, [key]: null }
       friendCareer.value = { ...friendCareer.value, [key]: null }
-      friendLandsError.value[key] = getApiErrorMessage(res.data, '无法读取好友土地')
+      friendLandsError.value[key] = getApiErrorMessage(res.data, '读取好友土地失败')
       return false
     }
     catch (error: any) {
-      if (sequence !== friendLandRequestSequence)
+      if (!isCurrentRequest())
         return false
       friendLands.value[key] = []
+      friendSocialEvents.value = { ...friendSocialEvents.value, [key]: null }
       friendCareer.value = { ...friendCareer.value, [key]: null }
-      friendLandsError.value[key] = getApiErrorMessage(error, '无法读取好友土地，请稍后重试')
+      friendLandsError.value[key] = getApiErrorMessage(error, '读取好友土地失败，请稍后重试')
       return false
     }
     finally {
-      if (sequence === friendLandRequestSequence) {
+      if (isCurrentRequest()) {
         friendLandsLoaded.value[key] = true
         friendLandsLoading.value[key] = false
       }
@@ -530,7 +538,8 @@ export const useFriendStore = defineStore('friend', () => {
   }
 
   function resetFriendLandState() {
-    friendLandRequestSequence++
+    friendLandRequestEpoch++
+    friendLandRequestSequenceByKey.clear()
     friendLands.value = {}
     friendLandsLoading.value = {}
     friendLandsError.value = {}

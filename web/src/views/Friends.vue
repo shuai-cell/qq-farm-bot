@@ -1080,7 +1080,7 @@ async function handleBatchAddKnownFriendGids() {
                     <span v-else class="i-carbon-dog-walker" />
                     {{ friendPetBadge(friend).state === 'unknown' ? '宠物未知' : friendPetBadge(friend).text }}
                   </span>
-                  <span v-if="friendSocialEvents[String(friend.gid)]?.length" class="f-tag f-tag--special" :title="friendSocialEvents[String(friend.gid)]?.map((event: any) => event.itemName || `道具${event.itemId}`).join('、')">
+                  <span v-if="friendLandsLoaded[String(friend.gid)] && friendSocialEvents[String(friend.gid)]?.length" class="f-tag f-tag--special" :title="friendSocialEvents[String(friend.gid)]?.map((event: any) => event.itemName || `道具${event.itemId}`).join('、')">
                     <span class="i-carbon-gift" />特殊道具
                   </span>
                   <span v-if="getFriendGold(friend) > 0" class="f-tag f-tag--gold" :title="`金币 ${getFriendGold(friend).toLocaleString('zh-CN')}`">
@@ -1147,12 +1147,15 @@ async function handleBatchAddKnownFriendGids() {
                   刷新土地
                 </NButton>
               </div>
-              <div v-if="friendSocialEvents[String(friend.gid)]?.length" class="mb-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+              <div v-if="friendLandsLoaded[friend.gid] && friendSocialEvents[String(friend.gid)]?.length" class="mb-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
                 <span class="i-carbon-warning-alt" />
                 特殊互动道具：{{ friendSocialEvents[String(friend.gid)]?.map((event: any) => event.itemName || `道具${event.itemId}`).join('、') }}
               </div>
               <div v-else-if="friendLandsLoaded[friend.gid] && friendSocialEvents[String(friend.gid)]?.length === 0" class="mb-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-500 dark:bg-gray-800">
                 当前没有特殊互动道具
+              </div>
+              <div v-else-if="friendLandsLoaded[friend.gid] && friendSocialEvents[String(friend.gid)] == null" class="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                特殊道具状态未能读取，请刷新后重试
               </div>
               <div v-if="friendLandsLoading[friend.gid]" class="flex justify-center py-6">
                 <div class="i-svg-spinners-90-ring-with-bg text-2xl text-green-600" />
@@ -1650,9 +1653,11 @@ async function handleBatchAddKnownFriendGids() {
   background: var(--ui-violet-soft);
 }
 
-.f-tag--gold {
+.f-tag--gold,
+.f-tag--special {
   color: var(--ui-warning);
   background: var(--ui-warning-soft);
+  font-weight: var(--fw-600);
 }
 
 .f-tag--blocked {
