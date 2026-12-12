@@ -16,6 +16,7 @@ const { autoBuyFertilizer, checkAndBuyFertilizerBoth, buyFreeGifts, getFreeGiftD
 const { performDailyMonthCardGift, getMonthCardDailyState } = require('../services/monthcard');
 const { performDailyVipGift, getVipDailyState } = require('../services/qqvip');
 const { runExclusiveAutomationTask } = require('../services/automation-lock');
+const { startTravelTimer } = require('../services/travel-auto');
 const ranchAutomation = require('../services/ranch/automation');
 const { isRanchMarketEnabled, isRanchMarketCurrencyEnabled } = require('../config/ranch-automation');
 const { createScheduler, getSchedulerRegistrySnapshot } = require('../services/scheduler');
@@ -523,6 +524,7 @@ function startBusinessLoops(): void {
     startUnifiedScheduler();
     startDailyRoutineTimer(false);
     startMysteryShopTimer();
+    startTravelTimer(workerScheduler, () => loginReady);
 }
 
 function runMysteryShopTick(): Promise<void> {
@@ -621,6 +623,7 @@ function applyRuntimeConfig(snapshot: any, syncNow: boolean = false): number {
 
             startMysteryShopTimer();
         }
+        startTravelTimer(workerScheduler, () => loginReady);
     }
 
     if (syncNow) syncStatus();
@@ -1121,6 +1124,29 @@ async function handleApiCall(msg: any): Promise<void> {
                     break;
                 case 'getActivityDirectorySnapshot':
                     result = await require('../services/activity-center').getActivityDirectorySnapshot();
+                    break;
+                case 'getTravelActivity':
+                case 'getTravelMap':
+                case 'getTravelDiaries':
+                case 'getTravelPass':
+                case 'claimTravelPass':
+                case 'claimTravelInitialItem':
+                case 'claimTravelLetter':
+                case 'claimTravelSettle':
+                case 'withdrawTravelDog':
+                    result = await require('../services/activity-center')[method]();
+                    break;
+                case 'getTravelCardHolders':
+                    result = await require('../services/activity-center').getTravelCardHolders(args[0]);
+                    break;
+                case 'placeTravelItem':
+                case 'sendTravelInvite':
+                case 'unlockTravelCard':
+                case 'deployTravelDog':
+                    result = await require('../services/activity-center')[method](undefined, args[0]);
+                    break;
+                case 'buyTravelFood':
+                    result = await require('../services/activity-center').buyTravelFood(undefined, args[0], args[1]);
                     break;
                 case 'getSweetPotatoActivity':
                     result = await require('../services/activity-center').getSweetPotatoActivity();

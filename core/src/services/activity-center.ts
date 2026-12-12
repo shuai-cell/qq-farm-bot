@@ -25,6 +25,7 @@ const { createCharityActivityService } = require('./activity-center/charity');
 const { createQixiActivityService } = require('./activity-center/qixi');
 const { createQingMeiActivityService } = require('./activity-center/qingmei');
 const { createPetDiaryService } = require('./activity-center/pet-diary');
+const { createTravelService } = require('./activity-center/travel');
 const { createSweetPotatoService } = require('./activity-center/sweet-potato');
 const {
     createEmptyCharityRedFlowerState,
@@ -645,6 +646,11 @@ function serializeMutation<T>(operation: () => Promise<T>): Promise<T> {
     return result;
 }
 
+const travelService = createTravelService({
+    types, sendMsgAsync, getBag, getBagItems, getServerTimeSec,
+    int64String, int64Number, itemDto, businessError, serializeMutation,
+});
+
 const sweetPotatoService = createSweetPotatoService({
     types, sendMsgAsync, getUserState, getServerTimeSec, getSystemDateKey, getSystemClockMinutes,
     dailyClaimLedger: sweetPotatoSeedLedger, accountId: process.env.FARM_ACCOUNT_ID || '',
@@ -663,6 +669,7 @@ module.exports = {
     buildActivityDirectory,
     getActivityDirectorySnapshot,
     ...sweetPotatoService,
+    ...travelService,
     getRanchActivityDirectorySnapshot,
     getActivityCenterSnapshot,
     getCurrentSeasonEvent,

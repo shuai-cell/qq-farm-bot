@@ -1,6 +1,9 @@
 import type { AccountConfig, AutomationConfig, BagSeedFallbackStrategy, FertilizerLandType, FertilizerMode, GlobalConfig, IntervalConfig, LoginSettings, OfflineReminder, PlantingStrategy, QuietHoursConfig } from '../../types/config';
 import { normalizeNotificationTypes } from '../../config/notification-types';
 import { PUSHOO_CHANNELS } from '../../config/push-channels';
+import { TRAVEL_ACTIVITY_END_SEC, travelPluginDefaults, TRAVEL_AUTOMATION_SWITCHES, isTravelActivityActive, normalizeTravelSwitches } from '../../config/travel-activity-window';
+
+const { getServerTimeSec, serverTimeToLocalMs } = require('../../utils/utils');
 export {};
 
 const { DEFAULT_TIME_ZONE, normalizeTimeZone, resolveClientVersion } = require('../../config/config');
@@ -49,6 +52,7 @@ const DEFAULT_LOGIN_SETTINGS: LoginSettings = {
 const DEFAULT_ACCOUNT_CONFIG: AccountConfig = {
     automation: {
         ...RANCH_AUTOMATION_DEFAULTS,
+        ...travelPluginDefaults(),
         farm: true,
         farm_harvest_tiangong: true,
         farm_push: true,
@@ -298,6 +302,7 @@ function cloneAccountConfig(base: Partial<AccountConfig> = DEFAULT_ACCOUNT_CONFI
         }
         if (srcAutomation[key] !== undefined) (automation as any)[key] = (srcAutomation as any)[key];
     }
+    normalizeTravelSwitches(automation, getServerTimeSec());
 
     const rawBlacklist: number[] = Array.isArray(base.friendBlacklist) ? base.friendBlacklist : [];
     const rawRanchFriendBlacklist: number[] = Array.isArray(base.ranchFriendBlacklist) ? base.ranchFriendBlacklist : [];
@@ -370,6 +375,9 @@ function normalizeAccountConfig(input: unknown, fallback: AccountConfig = accoun
                 cfg.automation.fertilizer_land_types = normalizeFertilizerLandTypes(v, cfg.automation.fertilizer_land_types);
             } else if (k.startsWith('ranch_')) {
                 (cfg.automation as any)[k] = normalizeRanchSetting(k, v);
+            } else if (k.startsWith('travel_auto_')) {
+                // 合并完名单、策略及布尔键后统一调用 normalizeTravelSwitches。
+                (cfg.automation as any)[k] = v;
             } else if (k === 'fertilizer_smart_seconds') {
                 cfg.automation.fertilizer_smart_seconds = Math.max(30, Math.min(3600, Number(v) || 300));
             } else {
@@ -510,6 +518,7 @@ function normalizeAccountConfig(input: unknown, fallback: AccountConfig = accoun
         cfg.autoAcceptHarvestStealSteal = normalizeAutoAcceptHarvestStealSteal(src.autoAcceptHarvestStealSteal, cfg.autoAcceptHarvestStealSteal);
     }
 
+    normalizeTravelSwitches(cfg.automation, getServerTimeSec());
     return cfg;
 }
 
@@ -544,6 +553,37 @@ function resolveAccountId(accountId: unknown): string {
     return envId;
 }
 
+// 只有主进程持久化；未运行的账号也要清理。长于 Node 单次 timeout 的窗口分段等待。
+let travelExpiry: ReturnType<typeof setTimeout> | undefined;
+function scheduleTravelExpiry(): void {
+    if (typeof setTimeout !== 'function') return;
+    if (travelExpiry) clearTimeout(travelExpiry);
+    if (process.env.FARM_ACCOUNT_ID) return;
+    const remaining = serverTimeToLocalMs((TRAVEL_ACTIVITY_END_SEC + 1) * 1000) - Date.now();
+    if (remaining > 0) {
+        travelExpiry = setTimeout(scheduleTravelExpiry, Math.min(remaining, 0x7FFFFFFF));
+        travelExpiry.unref();
+        return;
+    }
+    let failed = false;
+    for (const [id, cfg] of Object.entries(globalConfig.accountConfigs)) {
+        if (!TRAVEL_AUTOMATION_SWITCHES.some(key => cfg.automation[key])) continue;
+        const next = cloneAccountConfig(cfg);
+        normalizeTravelSwitches(next.automation, getServerTimeSec());
+        try {
+            configStorage.saveAccount(id, next);
+            globalConfig.accountConfigs[id] = next;
+        } catch {
+            failed = true;
+            console.error('川蜀纪行过期开关保存失败，将重试');
+        }
+    }
+    if (failed) {
+        travelExpiry = setTimeout(scheduleTravelExpiry, 60_000);
+        travelExpiry.unref();
+    }
+}
+
 function loadGlobalConfig(): void {
     try {
         ensureDataDir();
@@ -559,7 +599,14 @@ function loadGlobalConfig(): void {
             for (const [id, cfg] of Object.entries(cfgMap)) {
                 const sid = String(id || '').trim();
                 if (!sid) continue;
-                globalConfig.accountConfigs[sid] = normalizeAccountConfig(cfg, DEFAULT_ACCOUNT_CONFIG);
+                const normalized = normalizeAccountConfig(cfg, DEFAULT_ACCOUNT_CONFIG);
+                const expiredTravelConfig = !isTravelActivityActive(getServerTimeSec())
+                    && TRAVEL_AUTOMATION_SWITCHES.some(key => (cfg as any)?.automation?.[key] === true);
+                if (expiredTravelConfig) {
+                    try { configStorage.saveAccount(sid, normalized); }
+                    catch (error: any) { console.error(`账号 ${sid} 川蜀纪行过期开关归一化写入失败: ${error?.message || error}`); }
+                }
+                globalConfig.accountConfigs[sid] = normalized;
             }
             globalConfig.ui = { ...globalConfig.ui, ...(data.ui || {}) };
             const theme = String(globalConfig.ui.theme || '').toLowerCase();
@@ -642,6 +689,7 @@ function loadGlobalConfig(): void {
         console.error('加载配置失败:', e.message);
         throw storageError('读取', STORE_FILE, e);
     }
+    scheduleTravelExpiry();
 }
 
 module.exports = {

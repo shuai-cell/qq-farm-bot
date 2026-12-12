@@ -39,6 +39,10 @@ const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
+  timeZone: 'Asia/Shanghai',
+})
+const dateTimeFormatter = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Shanghai',
 })
 
 const accountDataLoaded = computed(() => !!currentAccountId.value && loadedAccountId.value === String(currentAccountId.value))
@@ -109,6 +113,14 @@ const displayActivities = computed<ActivityDirectoryItemDto[]>(() => {
       gameplayKey: 'weather',
       gameplayTargets: ['weather'],
       detailTarget: 'weather',
+    })
+  }
+
+  if (props.space === 'farm' && !entries.some(item => item.activityIds.some(id => ['2026122500', '2026122501'].includes(id)))) {
+    entries.push({
+      id: '2026122501', activityIds: ['2026122500', '2026122501'], name: '川蜀纪行',
+      startTime: 1796954400000, endTime: 1799510399000, gameplayKey: 'chuanshu',
+      gameplayTargets: ['chuanshu'], detailTarget: 'chuanshu',
     })
   }
 
@@ -264,11 +276,15 @@ const pickerSummary = computed(() => {
   return parts.join(' · ')
 })
 function activityDisplayName(activity: ActivityDirectoryItemDto) {
+  if (activity.gameplayKey === 'chuanshu')
+    return '川蜀纪行'
   return activity.gameplayKey === 'pet' ? '萌宠日记' : activity.name
 }
 function activityIconSrc(activity: ActivityDirectoryItemDto) {
   if (activity.gameplayKey === 'muge')
     return '/activity-assets/muge/icon.png'
+  if (activity.gameplayKey === 'chuanshu')
+    return `${import.meta.env.BASE_URL}activity/travel/petTravelIcon/img_petTrevelIcon_event.png`
   if (activity.gameplayKey === 'sweet-potato')
     return '/activity-assets/sweet-potato/icon.png'
   if (activity.activityIds.some(id => ['2026111800', '2026111801'].includes(id)))
@@ -304,8 +320,9 @@ function activityCanOpen(activity: ActivityDirectoryItemDto) {
 function formatActivityPeriod(activity: ActivityDirectoryItemDto) {
   const startTime = validActivityTime(activity.startTime)
   const endTime = validActivityTime(activity.endTime)
-  const start = startTime === null ? '' : dateFormatter.format(startTime)
-  const end = endTime === null ? '' : dateFormatter.format(endTime)
+  const formatter = activity.gameplayKey === 'chuanshu' ? dateTimeFormatter : dateFormatter
+  const start = startTime === null ? '' : formatter.format(startTime)
+  const end = endTime === null ? '' : formatter.format(endTime)
   if (start && end)
     return `${start} - ${end}`
   if (start)

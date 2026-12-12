@@ -51,6 +51,8 @@ async function loadProto(): Promise<void> {
         getResourcePath('proto', 'acepb.proto'),
         getResourcePath('proto', 'careerpb.proto'),
         getResourcePath('proto', 'dogpb.proto'),
+        getResourcePath('proto', 'travelpb.proto'),
+        getResourcePath('proto', 'cardbookpb.proto'),
         getResourcePath('proto', 'skinpb.proto'),
         getResourcePath('proto', 'avatarframepb.proto'),
         getResourcePath('proto', 'bulletinboardpb.proto'),
@@ -371,6 +373,21 @@ async function loadProto(): Promise<void> {
     types.GetProtectLogsRequest = root.lookupType('gamepb.dogpb.GetProtectLogsRequest');
     types.GetProtectLogsReply = root.lookupType('gamepb.dogpb.GetProtectLogsReply');
     types.NewProtectLogNotify = root.lookupType('gamepb.dogpb.NewProtectLogNotify');
+
+    // 川蜀纪行 · 宠物旅行与明信片卡册（字段仅按固定协议夹具定义）
+    for (const name of [
+        'TravelData', 'GetTravelInfoReply', 'GetTravelRedDotReply', 'ClaimInitialItemReply',
+        'GetMapRequest', 'GetMapReply', 'GetDiariesRequest', 'GetDiariesReply',
+        'ListSentInvitesReply', 'ListReceivedInvitesReply', 'TravelReceivedInvite',
+        'PlaceItemRequest', 'PlaceItemReply', 'SendInviteRequest', 'SendInviteReply',
+        'ClaimLetterRequest', 'ClaimLetterReply', 'ClaimSettleRequest', 'ClaimSettleReply',
+    ]) types[`Travel${name}`] = root.lookupType(`gamepb.travelpb.${name}`);
+    types.TravelGrowthFundOperateRequest = root.lookupType('gamepb.travelpb.GrowthFundOperateRequest');
+    for (const name of [
+        'GetCardBookRequest', 'GetCardBookReply', 'GetDailyQuotaRequest', 'GetDailyQuotaReply',
+        'GetFriendCardCountsRequest', 'GetFriendCardCountsReply',
+        'UnlockCardByFragmentRequest', 'UnlockCardByFragmentReply',
+    ]) types[`CardBook${name}`] = root.lookupType(`gamepb.cardbookpb.${name}`);
 
     // 皮肤
     types.SkinsOwnedRequest = root.lookupType('gamepb.skinpb.SkinsOwnedRequest');

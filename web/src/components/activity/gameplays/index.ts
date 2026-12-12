@@ -1,5 +1,6 @@
 import type { ActivityGameplayModule, ResolvedActivityGameplay } from './types'
 import type { ActivityDirectoryItemDto, ActivityGameplayKey } from '@/stores/activity-center'
+import { chuanshuGameplay } from './chuanshu'
 import { charityGameplay } from './charity'
 import { petGameplay } from './pet'
 import { qingMeiGameplay } from './qingmei'
@@ -10,6 +11,7 @@ import { weatherGameplay } from './weather'
 const gameplayModules: Record<ActivityGameplayKey, ActivityGameplayModule> = {
   'muge': { key: 'muge', defaultTab: 'muge', tabs: ['muge'] },
   'sweet-potato': { key: 'sweet-potato', defaultTab: 'sweet-potato', tabs: ['sweet-potato'] },
+  'chuanshu': chuanshuGameplay,
   'pet': petGameplay,
   'wish': { key: 'wish', defaultTab: 'wish', tabs: ['wish'] },
   'milk': { key: 'milk', defaultTab: 'milk', tabs: ['milk'] },
@@ -22,6 +24,8 @@ const gameplayModules: Record<ActivityGameplayKey, ActivityGameplayModule> = {
 }
 
 function inferGameplayKey(activity: ActivityDirectoryItemDto): ActivityGameplayKey | null {
+  if (activity.detailTarget === 'chuanshu' || activity.gameplayKey === 'chuanshu' || activity.activityIds.some(id => ['2026122500', '2026122501'].includes(id)))
+    return 'chuanshu'
   if (activity.detailTarget === 'wish' || activity.detailTarget === 'happy')
     return activity.detailTarget
   if (activity.gameplayKey)

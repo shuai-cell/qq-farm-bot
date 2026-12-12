@@ -382,6 +382,8 @@ pnpm -C core exec tsx ../tools/audit-capture-compatibility.js <capture-dir>
 
 专题说明统一收录在 [`docs/`](docs/README.md)：
 
+- [川蜀纪行开发地图、缺项与补样清单](docs/chuanshu-development-map.md)
+- [川蜀纪行协议、宠物旅行读写与自动化实现方案（移植前）](docs/chuanshu-travel-implementation.md)
 - [工具脚本](docs/tools.md)
 - [网络并发模型](docs/network-concurrency.md)
 - [TSDK Node.js 运行约定](docs/tsdk-runtime.md)

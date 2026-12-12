@@ -1,19 +1,28 @@
 <script setup lang="ts">
 import { NTab } from 'naive-ui/es/tabs'
 import { ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import BagPanel from '@/components/BagPanel.vue'
 import FarmPanel from '@/components/FarmPanel.vue'
 import PageTabs from '@/components/PageTabs.vue'
 import PetPanel from '@/components/PetPanel.vue'
 import TaskPanel from '@/components/TaskPanel.vue'
+import PetTravelPanel from '@/components/pet/PetTravelPanel.vue'
 
-type PersonalTab = 'farm' | 'pet' | 'bag' | 'task'
+const route = useRoute()
+const router = useRouter()
+function openTravelPass() {
+  router.push({ name: 'activity-center', query: { detail: 'chuanshu' } })
+}
 
-const currentTab = ref<PersonalTab>('farm')
+type PersonalTab = 'farm' | 'pet' | 'travel' | 'bag' | 'task'
+
+const currentTab = ref<PersonalTab>(route.query.tab === 'travel' ? 'travel' : 'farm')
 
 const tabPanels: Record<PersonalTab, any> = {
   farm: FarmPanel,
   pet: PetPanel,
+  travel: PetTravelPanel,
   bag: BagPanel,
   task: TaskPanel,
 }
@@ -23,6 +32,12 @@ const visitedTabs = ref<PersonalTab[]>(['farm'])
 watch(currentTab, (tab) => {
   if (!visitedTabs.value.includes(tab))
     visitedTabs.value.push(tab)
+  if (tab === 'travel' && route.query.tab !== 'travel')
+    router.replace({ name: 'personal', query: { tab: 'travel' } })
+})
+watch(() => route.query.tab, (tab) => {
+  if (tab === 'travel' && currentTab.value !== 'travel')
+    currentTab.value = 'travel'
 })
 </script>
 
@@ -33,7 +48,10 @@ watch(currentTab, (tab) => {
         <span class="inline-flex items-center gap-2"><span class="i-carbon-sprout" />我的农场</span>
       </NTab>
       <NTab name="pet">
-        <span class="inline-flex items-center gap-2"><span class="i-carbon-dog-walker" />宠物</span>
+        <span class="inline-flex items-center gap-2"><span class="i-carbon-dog-walker" />看护</span>
+      </NTab>
+      <NTab name="travel">
+        <span class="inline-flex items-center gap-2"><span class="i-carbon-map" />旅行</span>
       </NTab>
       <NTab name="bag">
         <span class="inline-flex items-center gap-2"><span class="i-carbon-box" />我的背包</span>
@@ -45,7 +63,8 @@ watch(currentTab, (tab) => {
 
     <div class="min-w-0">
       <div v-for="tab in visitedTabs" v-show="tab === currentTab" :key="tab">
-        <component :is="tabPanels[tab]" />
+        <PetTravelPanel v-if="tab === 'travel'" @open-pass="openTravelPass" />
+        <component :is="tabPanels[tab]" v-else />
       </div>
     </div>
   </div>

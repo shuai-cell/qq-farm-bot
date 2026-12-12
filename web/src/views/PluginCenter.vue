@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { NButton } from 'naive-ui/es/button'
 import { storeToRefs } from 'pinia'
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import api from '@/api'
 import GiftCodeRedeem from '@/components/GiftCodeRedeem.vue'
 import { useAccountStore } from '@/stores/account'
+import { isTravelActivityActive, TRAVEL_ACTIVITY_BEGIN_SEC, TRAVEL_ACTIVITY_END_SEC } from '@/utils/travel-activity-window'
 
+const TravelAutomationPlugin = defineAsyncComponent(() => import('@/components/plugins/TravelAutomationPlugin.vue'))
 type PluginId = 'gift-code'
 const accountStore = useAccountStore()
 const { currentAccountId } = storeToRefs(accountStore)
@@ -14,6 +17,45 @@ const accountLabel = computed(() => {
   return account?.name || account?.nick || (currentAccountId.value ? String(currentAccountId.value) : '未选择账号')
 })
 const accountRunning = computed(() => accountStore.currentAccount?.running === true)
+const formatDate = new Intl.DateTimeFormat('zh-CN', { timeZone: 'Asia/Shanghai', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23' })
+const travelPeriod = [TRAVEL_ACTIVITY_BEGIN_SEC, TRAVEL_ACTIVITY_END_SEC].map(sec => formatDate.format(sec * 1000)).join(' – ')
+const travelOpen = ref(false)
+const travelEnabled = ref<boolean | null>(null)
+const clockOffset = ref(0)
+const clock = ref(Date.now())
+const nowSec = computed(() => Math.floor((clock.value + clockOffset.value) / 1000))
+const travelActive = computed(() => isTravelActivityActive(nowSec.value))
+const travelState = computed(() => {
+  if (!travelActive.value)
+    return nowSec.value < TRAVEL_ACTIVITY_BEGIN_SEC ? '未开始' : '已结束'
+  if (!currentAccountId.value || travelEnabled.value === null)
+    return '按账号配置'
+  return travelEnabled.value ? (accountRunning.value ? '已启用' : '已启用 · 等待启动') : '未启用'
+})
+let timer: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  timer = setInterval(() => clock.value = Date.now(), 1000)
+})
+onUnmounted(() => clearInterval(timer))
+watch([currentAccountId, travelOpen], async ([id, open], _old, onCleanup) => {
+  if (open)
+    return
+  travelEnabled.value = null
+  if (!id)
+    return
+  const controller = new AbortController()
+  onCleanup(() => controller.abort())
+  try {
+    const { data } = await api.get('/api/settings', { headers: { 'x-account-id': id }, signal: controller.signal, skipErrorToast: true } as any)
+    if (controller.signal.aborted || !data?.ok)
+      return
+    if (Number(data.data?.serverTime) > 0)
+      clockOffset.value = Number(data.data.serverTime) * 1000 - Date.now()
+    if (typeof data.data?.automation?.travel_auto_enabled === 'boolean')
+      travelEnabled.value = data.data.automation.travel_auto_enabled
+  }
+  catch { /* 插件仍可单独打开并重试读取。 */ }
+}, { immediate: true })
 </script>
 
 <template>
@@ -22,7 +64,7 @@ const accountRunning = computed(() => accountStore.currentAccount?.running === t
       <div class="center-header__title">
         <span class="center-header__mark"><span class="i-carbon-application" aria-hidden="true" /></span>
         <div><span class="overline">农场工具箱</span><h1>插件中心</h1></div>
-        <span v-if="!selectedPlugin" class="plugin-count">1 个插件</span>
+        <span v-if="!selectedPlugin" class="plugin-count">2 个插件</span>
       </div>
       <div class="account-chip" :class="{ 'is-running': accountRunning }" :title="accountLabel">
         <span class="account-chip__dot" aria-hidden="true" />
@@ -36,6 +78,29 @@ const accountRunning = computed(() => accountStore.currentAccount?.running === t
         <div><h2>为农场添一点便利</h2><p>按需打开工具，操作与结果随当前账号独立展示。</p></div><span class="directory-heading__label">全部插件</span>
       </div>
       <div class="plugin-grid">
+        <article class="plugin-card plugin-card--travel" :class="{ 'is-expired': !travelActive }">
+          <div class="plugin-card__top">
+            <span class="plugin-card__icon"><span class="i-fa-solid-paw" aria-hidden="true" /></span>
+            <span class="category-label">农场玩法 · 川蜀纪行</span>
+          </div>
+          <div class="plugin-card__content">
+            <div class="plugin-card__title">
+              <h3>宠物游历</h3><span class="new-badge">{{ travelState }}</span>
+            </div>
+            <p>安排出游与看护轮换，按库存准备行囊。在邀请窗口内为指定好友补邀，归家后领取奖励。</p>
+          </div>
+          <div class="capability-list" aria-label="宠物游历能力">
+            <span><span class="i-carbon-map" />出行策略</span><span><span class="i-carbon-user-multiple" />同游协同</span><span><span class="i-carbon-image" />旅行纪念</span>
+          </div>
+          <footer class="plugin-card__footer">
+            <span>{{ travelPeriod }}</span>
+            <NButton type="primary" :disabled="!travelActive" @click="travelOpen = true">
+              {{ travelActive ? '配置插件' : travelState }}<template #icon>
+                <span class="i-carbon-settings-adjust" />
+              </template>
+            </NButton>
+          </footer>
+        </article>
         <article class="plugin-card plugin-card--gift">
           <div class="plugin-card__top">
             <span class="plugin-card__icon"><span class="i-carbon-gift" aria-hidden="true" /></span><span class="category-label">福利工具</span>
@@ -58,7 +123,7 @@ const accountRunning = computed(() => accountStore.currentAccount?.running === t
         </article>
       </div>
       <div v-if="!currentAccountId || !accountRunning" class="directory-note" role="status">
-        <span class="i-carbon-information" aria-hidden="true" /><span>{{ !currentAccountId ? '先选择一个账号，即可提交兑换。' : '当前账号未运行。你可以浏览插件，启动账号后再提交操作。' }}</span>
+        <span class="i-carbon-information" aria-hidden="true" /><span>{{ !currentAccountId ? '选择账号后即可配置宠物游历或兑换口令。' : '当前账号未运行，可先保存出行策略。启动账号后生效。' }}</span>
       </div>
     </template>
 
@@ -69,6 +134,7 @@ const accountRunning = computed(() => accountStore.currentAccount?.running === t
         </template>插件列表
       </NButton><span class="detail-toolbar__divider" /><span>口令兑换</span>
     </nav>
+    <TravelAutomationPlugin v-if="travelOpen" :now-sec="nowSec" @close="travelOpen = false" />
     <GiftCodeRedeem v-show="selectedPlugin === 'gift-code'" :active="selectedPlugin === 'gift-code'" />
   </section>
 </template>
@@ -205,6 +271,14 @@ const accountRunning = computed(() => accountStore.currentAccount?.running === t
   border-radius: 20px;
   background: var(--ui-surface);
   box-shadow: var(--ui-shadow-sm);
+}
+.plugin-card--travel {
+  --card-accent: #c47a32;
+  --card-soft: color-mix(in srgb, var(--card-accent) 12%, var(--ui-surface));
+}
+.plugin-card--travel.is-expired {
+  filter: grayscale(1);
+  opacity: 0.75;
 }
 .plugin-card--gift {
   --card-accent: var(--ui-primary);

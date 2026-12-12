@@ -1,0 +1,776 @@
+{
+  "version": 1,
+  "source": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/config.50183.json",
+  "assets": [
+    {
+      "file": "collectIcon/icon_collect_6_1.png",
+      "sha256": "171723cb74e3f3d46af18eff9080ba16a258ec74bdfeae2d5316fb7c2c9ac822",
+      "bytes": 16630,
+      "path": "gui/texture/collectIcon/icon_collect_6_1",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/7a/7a276b11-86e0-464f-9de9-cb057cf150ed.1d0b7.png"
+    },
+    {
+      "file": "collectIcon/icon_collect_6_2.png",
+      "sha256": "b1a7c1370ab05cfee369e5767495c4c1b420977ef43da658279497aaa9c600f0",
+      "bytes": 18893,
+      "path": "gui/texture/collectIcon/icon_collect_6_2",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/2f/2fb51799-139c-4edb-82a8-c2141bc6478f.343f2.png"
+    },
+    {
+      "file": "collectIcon/icon_collect_6_3.png",
+      "sha256": "1255703d5ffb3bf34dd5e2eef88897edb7b88a2f8ac2aa0814daf5f2e6fe6396",
+      "bytes": 14890,
+      "path": "gui/texture/collectIcon/icon_collect_6_3",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/0c/0c9d71b4-bae3-461e-a0fd-9bc54b0adec2.905d5.png"
+    },
+    {
+      "file": "collectIcon/icon_collect_6_4.png",
+      "sha256": "b6c2fb7636714f6c70c2ec1909094957da2bf6f302b172538e7f9b98bd6b2d92",
+      "bytes": 12588,
+      "path": "gui/texture/collectIcon/icon_collect_6_4",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/ab/abe621fc-f26c-4554-800b-e95f49022f41.57c74.png"
+    },
+    {
+      "file": "collectIcon/icon_collect_6_5.png",
+      "sha256": "a705d81bf505b755c9f2aaefcb9e61da94d85706b73dcf19000f5cc4e231c519",
+      "bytes": 18081,
+      "path": "gui/texture/collectIcon/icon_collect_6_5",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/29/29fd5761-5842-4ca4-84a6-e914f7cd8d0a.6ca8a.png"
+    },
+    {
+      "file": "collectIcon/icon_collect_6_6.png",
+      "sha256": "c1460cbec51efa6194a9416771d13ca343c016d15c487497515706cf1a93b304",
+      "bytes": 19566,
+      "path": "gui/texture/collectIcon/icon_collect_6_6",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/9c/9c1dd924-2f0b-4b65-8ea1-0585203cedcb.494d4.png"
+    },
+    {
+      "file": "icon/icon_petTravel_cardChip.png",
+      "sha256": "5a06500517fb95f9cfee4f06842b19bf8d29c294866a7e952c83525a6855878e",
+      "bytes": 12925,
+      "path": "gui/texture/icon/icon_petTravel_cardChip",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/7d/7d169785-e5ff-4429-a8e3-7004c3c7fc3d.4ddcc.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_0.png",
+      "sha256": "e12047c4255f63342f65d7f8608b2a1bf2040d78a9161ad42a4192b15f585a62",
+      "bytes": 602363,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_0",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/88/8830d0f7-4b9e-4e24-868b-3dad762cc92a.b19fc.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_1.png",
+      "sha256": "fb7fc473d35351cb8e83f6065716a77e3d7ec68e173c867f39c9c3d0596d5ce4",
+      "bytes": 477130,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_1",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/84/84394e33-a748-4b01-b4be-a247de7de9de.248a8.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_10.png",
+      "sha256": "050b51600a06e0ca48f3c10014ca5b33da90ee0a93b48ab60def0427636a1e2d",
+      "bytes": 589866,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_10",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/67/679993ea-57ea-41a1-bbba-4104b16e16f8.09050.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_11.png",
+      "sha256": "37a60a5ebf7642dfb8db18f89463e73734693c3ec900e111bae0a5050419aa02",
+      "bytes": 587854,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_11",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/34/34f0980c-d456-4f36-9931-c6b9efc79655.58f42.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_12.png",
+      "sha256": "fa0894b70fccb9d6649677c362a96a362b3fe1a3dbeed7624eb62c8fe4046454",
+      "bytes": 568643,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_12",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/3d/3d248b22-9b8c-4f5a-b0b2-3efe41b8ec8e.c6764.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_13.png",
+      "sha256": "c82b5bf789107c17fcee0b53b83c8ee3c42186a71024a1c36901f7c2f3e98ca9",
+      "bytes": 510662,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_13",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/84/84bbb784-cd5a-440e-a674-fe287d9c0088.0e037.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_14.png",
+      "sha256": "77e17a112e6c7bccb574f67e4051f0810da81b5ce3b7f8284bc8e09d0e695fda",
+      "bytes": 592002,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_14",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/dd/dd767521-0b5c-4831-85b2-94194c79135f.267e9.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_15.png",
+      "sha256": "7818f0faa002bbcad56333720d93f364973a82793177a04a8cc91dda3aa2b17a",
+      "bytes": 630518,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_15",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/8b/8b2ef89c-6868-4492-bc75-aff2c5722c55.5a9d2.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_16.png",
+      "sha256": "75755eaaf11cb3faa73a522f3dc4e610a105556d4029f5e8ca1ec9743d7f780e",
+      "bytes": 592196,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_16",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/39/394d479f-3076-4e7d-9a61-021197edadec.c39ba.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_17.png",
+      "sha256": "2b476ba2a99f50225223b00c08f8661d5d675d950e2f4e8e6475a78363935de7",
+      "bytes": 607066,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_17",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/f9/f9486c2c-5da0-44d8-be0c-aa123436b29c.e4912.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_18.png",
+      "sha256": "0c3aadce960d298b4025e75a46d1efcbc7e8522d7e84d5c67e7a8c69093edade",
+      "bytes": 572948,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_18",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/da/dae73811-82ac-4937-a1f9-f612a5e7f131.8dae7.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_19.png",
+      "sha256": "1591b8b00212d6604953c68b32d1e25fa66c6669778cd3a4d7188105e9506e34",
+      "bytes": 552642,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_19",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/59/59ac9bdf-9db4-472d-bff1-d4335a9a50ae.77ab1.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_2.png",
+      "sha256": "d1f6548cc0655d63757c73d8dfc33d2a6cc4c880bc6443a48b8147bbc775e00a",
+      "bytes": 542601,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_2",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/51/513b1e70-c61c-4e4a-b359-ce7849ad2bce.5e8d8.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_20.png",
+      "sha256": "6da3a3b0f560804ffef0b0db295aa2e6802c750db4f5614f0b0d614632c2e9d7",
+      "bytes": 531098,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_20",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/df/dfdd0788-20e8-4a3c-bb39-91151860daa1.2f808.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_21.png",
+      "sha256": "32bf89f1577d88fd824107f9ffec6ca43f73983958e87a75d789af6aa396db07",
+      "bytes": 636588,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_21",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/02/0231d062-0ce1-4c9e-b72e-6cb0563daa9c.98bea.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_22.png",
+      "sha256": "d1978021b91dbc39ba60ef25cc3e049a74fa77f9bf517fa7f5b875ba5b76e29e",
+      "bytes": 577174,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_22",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/7d/7d645ca0-216d-4159-82e9-e98ad8276e7d.b3046.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_23.png",
+      "sha256": "7b475f3d782cc9d3630c31be37b0f3e9c1fc9b4fd485d63c84622233f7fc99c6",
+      "bytes": 691846,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_23",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/d9/d9d94fe9-5d98-44f4-b4b6-4cf5bf9eec9d.54779.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_24.png",
+      "sha256": "0e299608be19f695e5007bd8a5f123b8adf4697404128806108d3fa73a4ff3b2",
+      "bytes": 594792,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_24",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/03/0384aef1-48ab-462f-b98a-39bb87d1d3ea.8f3bd.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_25.png",
+      "sha256": "dc41e1dc65d21aaa196becdf889fbfcfdffc9566fb8bed88704cd28be360e537",
+      "bytes": 622655,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_25",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/fa/fa116925-0446-4a44-85aa-2d648459afad.90d34.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_26.png",
+      "sha256": "3849d0bea783a4458166672dab3383b656a2aa0fc5c133154d6ecad9a65447cf",
+      "bytes": 620759,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_26",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/2f/2ff99c80-943c-4767-af84-94b66e450c91.538a7.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_27.png",
+      "sha256": "f5583c507e175855182a0c5d1eaffd8b8fb743a23e6ad1fbada4c48400c931ee",
+      "bytes": 614551,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_27",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/03/031d9c63-ac39-406b-bf95-5f107cfadb65.0effb.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_28.png",
+      "sha256": "104886e41742d29c1fdec2f05f08deb4ff4e425dc909ffbaf944b6ec36eeb48d",
+      "bytes": 641382,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_28",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/27/270dee57-d830-4a64-84df-aaa2bfcc8bde.35334.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_29.png",
+      "sha256": "a729ad96c0bd4c84ab29091fddc33ace6266c5b0c383adddbff1433507f723ea",
+      "bytes": 575538,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_29",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/47/47ca2f0c-96fa-4485-a83d-5d7ae4c03e83.5b402.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_3.png",
+      "sha256": "8c3232759ccd8d330bc085c5ba68a5ce055315574d136eb57d56acb23b4b5a75",
+      "bytes": 516098,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_3",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/7b/7b1ab248-35cf-4b76-9227-80ecb7cfb12b.25c9f.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_30.png",
+      "sha256": "de003f9bd1bdb54c6688a9e7040624c328758899a98532b4ca02a312266d652a",
+      "bytes": 594002,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_30",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/fa/fa792feb-c9be-42c0-bd8c-8a467cc19a15.7c387.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_31.png",
+      "sha256": "43a96a5a52b4d5cfeb7561cd3e9e0c0a46b10dd540eb8783e4ddc0019039f0d6",
+      "bytes": 579052,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_31",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/3d/3dc8d8e2-b3d1-4a69-be1e-63c8210e04b4.455a8.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_32.png",
+      "sha256": "4cd037f8c9e84760b24168ce4d82d6c58c1810a25bb84361905e70e3a2c9b12e",
+      "bytes": 604743,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_32",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/9a/9a4b97eb-c771-4d2d-b848-21297efbf020.72854.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_33.png",
+      "sha256": "e71aea140e43a659fb4c9e2dc50cdb5a27b44e788f6f5736d2c024317e7ff0cd",
+      "bytes": 635719,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_33",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/3a/3a5560ac-c18a-4822-b84c-8a9e33093c9f.b723e.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_34.png",
+      "sha256": "e2cbd629416be19c766eaccc7315a4273ea34c5a2c339e3c2d7df72a2a24a6d1",
+      "bytes": 512843,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_34",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/73/735973dd-a387-43eb-96cc-8b1be958bc2c.f0ae7.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_35.png",
+      "sha256": "4db3044ac270ffeb525edfab246c8fe870eee06ad7c00838a49becc79212dbeb",
+      "bytes": 697233,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_35",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/88/8809a436-fac8-4878-8bbb-5ef59708a06e.4e6b5.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_36.png",
+      "sha256": "91bcdfa44a2a4e96ca43eaf79d9dc75a8993886e69d9f4e200fa7a3e52d631aa",
+      "bytes": 648656,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_36",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/75/75c908f0-f32f-4d62-b76b-ba2af4d5a243.3b8ee.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_37.png",
+      "sha256": "7f594eef79a99e6f1d379b57167b694e42eb672e301366690255a12ae0ebec1f",
+      "bytes": 612582,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_37",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/41/4132660f-2c60-481c-84b4-4a68ac0abf5c.d0385.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_38.png",
+      "sha256": "cf82d121eb2a877abf7464b4afdfcf6075e99cfd11e0bc8e4e85444604b91c31",
+      "bytes": 532046,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_38",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/f5/f52eb0af-38d4-4acb-8e51-dd34fa7c0009.a2a10.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_39.png",
+      "sha256": "2f31176d462eb6b6a022914961dd60f7cd50a645537ed8e644c447b95d129509",
+      "bytes": 594379,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_39",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/5d/5d54c978-119c-4c8a-8062-cdfacf37c12a.5fbd3.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_4.png",
+      "sha256": "51a59de9d69357c14eb94e0e93edb870a86600baad5a19915033ec8219f85a81",
+      "bytes": 537988,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_4",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/9f/9f433274-593d-40a6-aa42-1bce5a510567.31f38.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_5.png",
+      "sha256": "853a32735a5f1c8265a1f1d398ec891276f6e74e2d8a380cc745e7ad6de19df6",
+      "bytes": 569685,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_5",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/93/93c68891-a00f-442e-9b06-21ea15634595.8e4cb.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_6.png",
+      "sha256": "531d296e1939c9b3087e33b201a0a72acb7464ffb6b57477e16298abd86d0233",
+      "bytes": 546156,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_6",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/87/87a60ad8-dc94-4252-b3c8-94e7b1868840.23476.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_7.png",
+      "sha256": "85a7a0961c142dadcf3b5046f1e1ef5a2c07ac98ebbbe801a9158265873a292b",
+      "bytes": 633390,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_7",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/71/71f20ca6-c656-4339-a015-cd9c6dbbf2ed.78500.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_8.png",
+      "sha256": "e69062a943cde6a794a071b55a53b00b23288373a30960a5904849c7904d05cb",
+      "bytes": 564188,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_8",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/37/373c95eb-5deb-4761-9437-ba6a3405dbe6.e197f.png"
+    },
+    {
+      "file": "petTravelCards/img_petTravelCard_9.png",
+      "sha256": "12175647ba21eedf305a82d27e1e74c4ff19bcd29d099b38414f2f702114777e",
+      "bytes": 440665,
+      "path": "gui/texture/petdog/petTravel/petTravelCards/img_petTravelCard_9",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/ea/ea2d9bea-d064-43f4-87c5-d06fccb9d6ad.79366.png"
+    },
+    {
+      "file": "petTravelCityDetail/img_petTravelCityDetail_bg.png",
+      "sha256": "4955f014cdb354ceaca8ee8cc0df4f4821ee27a41a723e7ee7e321692f575091",
+      "bytes": 584420,
+      "path": "gui/texture/petdog/petTravel/petTravelCityDetail/img_petTravelCityDetail_bg",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/d7/d7614090-37be-4e47-9977-0106814c6331.e761b.png"
+    },
+    {
+      "file": "petTravelCityDetail/img_petTravelCityDetail_bg1.png",
+      "sha256": "eee12d831978e917fba54908407e8c15da0e70887325d414ce59e32022d30185",
+      "bytes": 3088,
+      "path": "gui/texture/petdog/petTravel/petTravelCityDetail/img_petTravelCityDetail_bg1",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/bf/bf59b319-5d9e-4725-a515-7a7e0cc266f3.32459.png"
+    },
+    {
+      "file": "petTravelCityDetail/img_petTravelCityDetail_bg2.png",
+      "sha256": "ecc94dd5f992f483bd52954f8a1820766468ce57f2cb2217c967a8c315d6db0d",
+      "bytes": 3099,
+      "path": "gui/texture/petdog/petTravel/petTravelCityDetail/img_petTravelCityDetail_bg2",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/76/7604bebf-e6f5-4567-bcc9-a2ee1fb1582a.0fd4c.png"
+    },
+    {
+      "file": "petTravelCityDetail/img_petTravelCityDetail_bg3.png",
+      "sha256": "b70c0529d4e5949d515e5065999ca99b46b52bb4731dcefb398b3214dedf4236",
+      "bytes": 406464,
+      "path": "gui/texture/petdog/petTravel/petTravelCityDetail/img_petTravelCityDetail_bg3",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/29/293e2a85-1832-4ba3-8ed1-651540ff542e.f1207.png"
+    },
+    {
+      "file": "petTravelCityDetail/img_petTravelCityDetail_bg4.png",
+      "sha256": "4e2902c1c230d4e396a8d319f3c8ae6f1a7d51108c0d30c8a0a33d45bc75232c",
+      "bytes": 3992,
+      "path": "gui/texture/petdog/petTravel/petTravelCityDetail/img_petTravelCityDetail_bg4",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/4f/4fcac488-b961-48fd-84eb-e735bdf3cee6.06806.png"
+    },
+    {
+      "file": "petTravelCityDetail/img_petTravelCityDetail_bg5.png",
+      "sha256": "d04007e2517e0ca1bf4425e2caf84c3899288a63e8e457fa48c7dd542a360c0f",
+      "bytes": 8240,
+      "path": "gui/texture/petdog/petTravel/petTravelCityDetail/img_petTravelCityDetail_bg5",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/c3/c3eec0b4-83d4-4487-b7a8-bec4aa4c5255.c5941.png"
+    },
+    {
+      "file": "petTravelCityDetail/img_petTravelCityDetail_line.png",
+      "sha256": "6b51bafa895a987e7f10e0916dc45875258081fa6ce776000bdf3b50e11f835d",
+      "bytes": 2749,
+      "path": "gui/texture/petdog/petTravel/petTravelCityDetail/img_petTravelCityDetail_line",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/5c/5cd0d34b-3304-4bd4-b377-221e74e8a8c9.97e65.png"
+    },
+    {
+      "file": "petTravelDogIcon/icon_petTravel_dog_0.png",
+      "sha256": "855d415a8e6090f14ad7c598a37f99b8852c15d3db57002289c98adbdfc66d20",
+      "bytes": 11562,
+      "path": "gui/texture/petdog/petTravel/petTravelDogIcon/icon_petTravel_dog_0",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/fa/faeebebd-42a9-4bfe-a57d-1b9a97f91948.40cd9.png"
+    },
+    {
+      "file": "petTravelDogIcon/icon_petTravel_dog_1.png",
+      "sha256": "2c04b9f580dc77e2ae0c9d0fdc230f4421a81a68b3f038955c6624a7bea857a0",
+      "bytes": 12308,
+      "path": "gui/texture/petdog/petTravel/petTravelDogIcon/icon_petTravel_dog_1",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/63/63c4bdbf-bd2b-49eb-aa93-70cd3b994841.2ae82.png"
+    },
+    {
+      "file": "petTravelDogIcon/icon_petTravel_dog_2.png",
+      "sha256": "5cd993b1e285c5204e4c43865538031bbeb41e444d43469c0ea5d1dd23db059d",
+      "bytes": 11823,
+      "path": "gui/texture/petdog/petTravel/petTravelDogIcon/icon_petTravel_dog_2",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/8b/8b3468d0-0943-4fdc-9a51-0e1c92743338.2ba78.png"
+    },
+    {
+      "file": "petTravelDogIcon/icon_petTravel_dog_3.png",
+      "sha256": "1a747c0cd5e02d3ee2a09b68e105cfb9cd2492b42e56119216acc1adb7663658",
+      "bytes": 11683,
+      "path": "gui/texture/petdog/petTravel/petTravelDogIcon/icon_petTravel_dog_3",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/70/70eba67d-d16f-416b-9d44-e55ba996174e.be5ec.png"
+    },
+    {
+      "file": "petTravelDogIcon/icon_petTravel_dog_4.png",
+      "sha256": "ecf779f928b071f32325ca1798548066ed08466751bc99a836be93a3244e47de",
+      "bytes": 12625,
+      "path": "gui/texture/petdog/petTravel/petTravelDogIcon/icon_petTravel_dog_4",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/a1/a19674ce-8876-4c15-ab9f-ba8bf51d703e.ed99f.png"
+    },
+    {
+      "file": "petTravelDogIcon/icon_petTravel_dog_5.png",
+      "sha256": "8c2311b85fb4d4d57034f195459b8b33be41489f63f121deea11669a9d115fe5",
+      "bytes": 11059,
+      "path": "gui/texture/petdog/petTravel/petTravelDogIcon/icon_petTravel_dog_5",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/c9/c9978152-4108-4335-bebf-e096229c6344.460ac.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_city0.png",
+      "sha256": "b1ed799522a6ef390b0180922425476f76edfc13a0eeae486e0fc670c309063c",
+      "bytes": 50414,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_city0",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/a2/a2743093-3780-4ce3-8877-2299e08b5543.4515a.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_city1.png",
+      "sha256": "11f4fab8d0e9e663cb824dadeaae0b8a2feecc0e69789ccb140989977e140c15",
+      "bytes": 53909,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_city1",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/1b/1bd4f958-b569-47cc-9d8c-4e769a067ea9.d41ba.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_city11.png",
+      "sha256": "220abc3cb7eb243472b91567abf03ef8bd83acb3cc4fb24aac639cef6b312e22",
+      "bytes": 48844,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_city11",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/76/7692ec88-4959-45c2-b7d3-1e4142977a70.0913c.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_city2.png",
+      "sha256": "4c993072b55363199fdfb26d2fc8eb600fbd6ee9c8065e3d5c445f83d87e972e",
+      "bytes": 49454,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_city2",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/5e/5e310859-75b5-4cc3-a076-772620bcaca1.a002b.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_city3.png",
+      "sha256": "b88933f28d0cbf66762d239e9f25a813a4040af14c1b63afcb28573f1b4c4001",
+      "bytes": 52831,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_city3",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/7e/7e06bbff-ccce-4834-b3d4-527850d3c919.332ae.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_city4.png",
+      "sha256": "21e33966501dbb16afc51f3fa17aafe82d47f651273a3cc96564cb4cbfad81d0",
+      "bytes": 53645,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_city4",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/8b/8ba9abf1-9e9c-458f-978d-530322d99bcd.2e0b0.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_city5.png",
+      "sha256": "f99cfaabdba8552ef93da146ff90c1ee38c53452c7721370d309ac41c23cfe33",
+      "bytes": 53857,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_city5",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/ce/cee8858e-6e7c-43e1-b751-da9b80bfa4ee.d45bb.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_city6.png",
+      "sha256": "603a3b91bbd340a5a95cb989ef6c097e2d42fdaa31068f589903ef13efabb254",
+      "bytes": 58301,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_city6",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/3a/3a079824-1b65-45cd-ab08-6282307bea7d.d3c71.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_city7.png",
+      "sha256": "3084556447bd086edd35e202d8b90d9739f7221543f803b4d26eb5e11a729e65",
+      "bytes": 52506,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_city7",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/a3/a3458310-085d-47b0-b35e-6b218b18a302.f7196.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_city8.png",
+      "sha256": "ab9df96abd6e22e5bc011ae1d563add34b359649834c6b823780a2f31428281b",
+      "bytes": 52515,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_city8",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/58/58e353eb-9bcb-4ad2-898c-239ee3e1987f.39829.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_city9.png",
+      "sha256": "cb8bcbebe6e66eabeaf770fee23c26aa3093790e6af31228c668187ced1a0e6d",
+      "bytes": 52906,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_city9",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/3a/3a00d356-91fc-49ed-bfa0-e488d0ad922a.6eb28.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_event.png",
+      "sha256": "fa93936285bc982adccb436d630a62259290bd2f408af97fbe6266ac4a5ff5ce",
+      "bytes": 16029,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_event",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/ff/ff881612-9e8f-4fe0-ad6f-42d104e0d320.15b8a.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_food1.png",
+      "sha256": "aa14e046e69f83c8d23a4705bb25b344a07d53d389581db440ef795df4e82fd5",
+      "bytes": 16375,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_food1",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/fe/fee5315e-b750-4041-8f1d-a6a8f4f30dc2.69e68.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_food10.png",
+      "sha256": "c8a7903df702413fff0b033fc35ee7e7f8fbab36681165dc34f55170021221c2",
+      "bytes": 13532,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_food10",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/68/68ba318c-b164-42e3-bf75-94ab1637a9b5.92fab.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_food2.png",
+      "sha256": "66ff2458aad135d5fa85bb72e250816b9d4a4555b8b54aa57fd4cad9b2b31e8e",
+      "bytes": 16550,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_food2",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/63/639cb998-d17f-4655-a1d0-fc958daaf2e7.968d3.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_food3.png",
+      "sha256": "ae437f3853fc7fce305db0fb467dee1a0565f3a6a447cb6af6df0f469e52b1ad",
+      "bytes": 14832,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_food3",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/5c/5c537ce6-cde3-4c90-9d77-809d2518d713.1d893.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_food4.png",
+      "sha256": "08566b14e3ec34565eff387bce64ccf10649368e2397448c4750de6ed11921f3",
+      "bytes": 17272,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_food4",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/23/23145629-8131-4b08-8e6f-e0bcf007799b.9227d.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_food5.png",
+      "sha256": "184c67d4b8f9986dc359879af242f208b339474afc044bec3527be9d05a54ec5",
+      "bytes": 14937,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_food5",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/3d/3d4081ed-6002-42df-9a02-b70c4bf6d006.a9a0c.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_food6.png",
+      "sha256": "101b64a622ccb6a2de8777c6df8d7b72172d929b0aed617c894e5bfce208f22b",
+      "bytes": 11461,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_food6",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/39/390bb963-51c4-4d43-ac03-ed2df0a6cb69.7d4b0.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_food7.png",
+      "sha256": "68b5f39fd837e0eb288d074079efa028864abd14275d91b165668cf4108c94e5",
+      "bytes": 12918,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_food7",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/c7/c7b1dcd3-a8f5-4149-80f5-0a28aa323b4f.2ba40.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_food8.png",
+      "sha256": "f6ab081b94c43789976537e0e63715800bdacbfa8011be9000807c615e0ed8e4",
+      "bytes": 17014,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_food8",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/5a/5aad2c07-7333-4ee3-9bdc-d7e3b2dedf9e.7878e.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_food9.png",
+      "sha256": "8492c54ba440fa0dd9213f01fae781984fccf547c3ee90be08107ed912656d55",
+      "bytes": 10194,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_food9",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/fa/fa6e8b4f-dfd3-445e-8985-e94ab2b6a870.63ce0.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_play1.png",
+      "sha256": "537ad715939f1f7d87ecaa31ce6196d55ec46133978f47808e8ea666efa34c62",
+      "bytes": 10390,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_play1",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/76/76bff211-9aad-4caa-a4c8-413cf7c9f328.7d649.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_play10.png",
+      "sha256": "d3c96e5f586c2a7e30fa010d7c01b6b474a6c0ac2efec2dadafe7f5c5ec033d7",
+      "bytes": 13292,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_play10",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/f4/f4d8f03f-f42d-4765-b37a-415da29cd7b9.ec763.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_play2.png",
+      "sha256": "b9aaa0d78fd1f1676f4b7a86d07eef706cc95566e0d97983695e9bf09151bc42",
+      "bytes": 12247,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_play2",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/99/999ed022-2ab7-4940-a713-cf11d028c331.e6e50.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_play3.png",
+      "sha256": "0eda5ef7df0b806b8ff0250412fa18d93210450facc67e5eee2e4383db4d7027",
+      "bytes": 12094,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_play3",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/da/da87918e-00c2-4b20-872a-80a7121a299d.23c91.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_play4.png",
+      "sha256": "06f4cb5d8e9f012d4276a6904c70533940b8bb4381f960e59a0e23b57b7f5e41",
+      "bytes": 12105,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_play4",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/78/784fa7f9-c95e-4006-bfb7-90bb46f30b55.fa00b.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_play5.png",
+      "sha256": "ca465ba42e322c0c11dc5e5a9ea42bb6c8b0b2af7ae8d03c49d6d38be82ce756",
+      "bytes": 12126,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_play5",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/3b/3bf7c27e-59c3-46d4-bf5f-f69c97e27391.a54e5.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_play6.png",
+      "sha256": "6364dc1a61385cf710e64a4d9a6855ab836c1063a8f460c5babb331bf2c5d91c",
+      "bytes": 10649,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_play6",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/72/72fa2ca5-e925-4317-a044-1acb57f6a7af.a798a.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_play7.png",
+      "sha256": "59e390b3dc7ff0082c2d8c331165e7a7d1bf93e0e3efab88922e0bec373d1ed5",
+      "bytes": 14410,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_play7",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/d9/d9860551-d045-4cc5-8c71-88cadcf29495.09d4e.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_play8.png",
+      "sha256": "91dee8cc209d52b4bb2486458e08fdff10cbafb8cc16ffe8577ad0e2086c6eac",
+      "bytes": 10438,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_play8",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/a9/a9c609bb-6106-409e-b92a-05fb648bdd37.ae411.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_play9.png",
+      "sha256": "a4627b71be42f7d6d22a3bcbc518dcaf3dcf351dea6a6255b279870dac596547",
+      "bytes": 13822,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_play9",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/64/6497f86e-6d61-4c10-b5b4-718efd3e7d45.bc868.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_scene.png",
+      "sha256": "a0eea1e5c7f6688f6e6d0bfc478e96e8dcd52fa79842549246d012893a15a7ca",
+      "bytes": 14454,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_scene",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/ff/ff7e0018-1a0a-4cf2-b17d-a554514c13ba.3b9a9.png"
+    },
+    {
+      "file": "petTravelIcon/img_petTrevelIcon_special.png",
+      "sha256": "72d62e2beb3292dfe68b58483c7257d64f1ccfccf7008111c70ce3e18b93581b",
+      "bytes": 16378,
+      "path": "gui/texture/petdog/petTravel/petTravelIcon/img_petTrevelIcon_special",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/ea/eaa2d96f-9a23-4309-bdaf-338e7d5d0880.f647a.png"
+    },
+    {
+      "file": "petTravelLetter/img_petTravelLetter_bg1.png",
+      "sha256": "b01a920f47fedd6993e984e211bb55241f055a4f29924354b37e7fed408840af",
+      "bytes": 43940,
+      "path": "gui/texture/petdog/petTravel/petTravelLetter/img_petTravelLetter_bg1",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/36/3652e108-a042-404f-94f5-5ea24bf376a1.2a867.png"
+    },
+    {
+      "file": "petTravelLetter/img_petTravelLetter_bg2.png",
+      "sha256": "cad77eee2fecaf42863b8004a5b5571511cdf4341f6d70661996e56ad341a5f4",
+      "bytes": 622954,
+      "path": "gui/texture/petdog/petTravel/petTravelLetter/img_petTravelLetter_bg2",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/a7/a7d82800-f865-4ee7-9096-d23e9edfc5bc.3ceec.png"
+    },
+    {
+      "file": "petTravelLetter/img_petTravelLetter_bg3.png",
+      "sha256": "f03658c7e8e9668228ab4d3edb2131cd6c935b1c0e68345c37545452d7e92e7a",
+      "bytes": 224415,
+      "path": "gui/texture/petdog/petTravel/petTravelLetter/img_petTravelLetter_bg3",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/e5/e5a5296f-4c6a-41b0-8632-c492d8301539.5ac2d.png"
+    },
+    {
+      "file": "petTravelLetter/img_petTravelLetter_bg4.png",
+      "sha256": "83d2a59352d82745ef247ef1dbe4c1fd38de47d189f6735f14f1ea77d7dd8ea5",
+      "bytes": 252015,
+      "path": "gui/texture/petdog/petTravel/petTravelLetter/img_petTravelLetter_bg4",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/3d/3d71234c-c948-474a-9452-894963074c14.2be27.png"
+    },
+    {
+      "file": "petTravelMap/img_petTravelMap_bg.png",
+      "sha256": "1bd466a01043633447f6ce9e517ae6ecf6bdd41df6888f41170014dfea4c3c76",
+      "bytes": 1366688,
+      "path": "gui/texture/petdog/petTravel/petTravelMap/img_petTravelMap_bg",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/0b/0b3c88ca-9496-4a66-a562-f0a4f940f5f2.56546.png"
+    },
+    {
+      "file": "petTravelMap/img_petTravelMap_cloud0.png",
+      "sha256": "1dd52bc4d4d404db8c02a7f41254673d9b1afd902b1c5a06794d26a341cb4828",
+      "bytes": 373149,
+      "path": "gui/texture/petdog/petTravel/petTravelMap/img_petTravelMap_cloud0",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/1b/1bb21c67-ba56-4230-aa85-662c3a856b9e.59b01.png"
+    },
+    {
+      "file": "petTravelMap/img_petTravelMap_cloud1.png",
+      "sha256": "6bef301a2b05a8ec543b31ae659093f059379405182991bcfdae4f3c729932aa",
+      "bytes": 384477,
+      "path": "gui/texture/petdog/petTravel/petTravelMap/img_petTravelMap_cloud1",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/28/28d57379-dbbd-4795-8924-90f13db1d66e.8db3b.png"
+    },
+    {
+      "file": "petTravelMap/img_petTravelMap_locking1.png",
+      "sha256": "c763137d25ae9a19fe7c316036e1d9cd38232121ef91b3853b1ba25668fd8cd7",
+      "bytes": 14248,
+      "path": "gui/texture/petdog/petTravel/petTravelMap/img_petTravelMap_locking1",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/81/81036e8e-fb46-4ec3-8f22-851617a52986.80002.png"
+    },
+    {
+      "file": "petTravelMap/img_petTravelMap_locking2.png",
+      "sha256": "e14599ecfd50b3fe6803a77ff52e1b3b2b44ebc6ee6cc0dd81a7ac6db73529a4",
+      "bytes": 4305,
+      "path": "gui/texture/petdog/petTravel/petTravelMap/img_petTravelMap_locking2",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/01/01332430-6d1d-47b6-ac0d-df1cf9b848ee.1f0a4.png"
+    },
+    {
+      "file": "petTravelMap/img_petTravelMap_locking3.png",
+      "sha256": "273e2aa463ea71e38ebb459404b7e8dfdc21f2fd96c8666542e9b027a640332b",
+      "bytes": 3146,
+      "path": "gui/texture/petdog/petTravel/petTravelMap/img_petTravelMap_locking3",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/c1/c1ad50e9-7169-4514-9965-1b7f7166e4b2.a0e0e.png"
+    },
+    {
+      "file": "petTravelMap/img_petTravelMap_map0.png",
+      "sha256": "a72eee660ec13294d4666191b5f1ed07d158b10beda2beadb7cce91898bb74d6",
+      "bytes": 2296371,
+      "path": "gui/texture/petdog/petTravel/petTravelMap/img_petTravelMap_map0",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/3c/3c750615-d3fb-461c-a577-0d5b76095078.4cf3a.png"
+    },
+    {
+      "file": "petTravelRecord/img_petTravelRecord_bg.png",
+      "sha256": "cb38d65511241db07bb6b3861e48ac4a68eadcdd9ea8c433d1c80915cf99a598",
+      "bytes": 37897,
+      "path": "gui/texture/petdog/petTravel/petTravelRecord/img_petTravelRecord_bg",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/36/360ce3d6-1d3e-4b7f-815a-dc7b72e2338f.f657a.png"
+    },
+    {
+      "file": "petTravelRecord/img_petTravelRecord_bg4_1.png",
+      "sha256": "4471900d57ec2657babca33f9a1ae497ff88f5fd1121113c8f819815a6e12b42",
+      "bytes": 23534,
+      "path": "gui/texture/petdog/petTravel/petTravelRecord/img_petTravelRecord_bg4_1",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/c9/c9634f17-e397-4dd8-99f0-7eb05d274154.bce10.png"
+    },
+    {
+      "file": "petTravelRecord/img_petTravelRecord_bg4_2.png",
+      "sha256": "642007dabe0f8e3a44ba5d8d89c572d12a6c10e32789cf5ba01190bbf7d17aa1",
+      "bytes": 15498,
+      "path": "gui/texture/petdog/petTravel/petTravelRecord/img_petTravelRecord_bg4_2",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/d0/d01adc1d-cc7e-4ecc-a654-e4b4168b7e09.a7225.png"
+    },
+    {
+      "file": "petTravelRecord/img_petTravelRecord_bg4_3.png",
+      "sha256": "84b9b8685c8229225c53d9a2c702a2d58b18ea24cc7e013593d714f25b948af5",
+      "bytes": 91790,
+      "path": "gui/texture/petdog/petTravel/petTravelRecord/img_petTravelRecord_bg4_3",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/d3/d39f4f67-b216-490a-b268-48c73c515018.d6247.png"
+    },
+    {
+      "file": "petTravelRecord/img_petTravelRecord_topBg.png",
+      "sha256": "edf0b6fe2f5b17a455b1c3c4da4f9ff6a41e05b30817a18e55f885d6ef4c8c49",
+      "bytes": 602302,
+      "path": "gui/texture/petdog/petTravel/petTravelRecord/img_petTravelRecord_topBg",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/d6/d6b691f9-8733-44e3-93c9-59faac51b547.20556.png"
+    }
+  ]
+}

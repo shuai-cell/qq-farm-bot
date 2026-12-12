@@ -1,5 +1,6 @@
 import type { NotificationTypes } from '../config/notification-types';
 import type { RanchAutomationConfig } from '../config/ranch-automation';
+import type { TravelAutomationConfig } from '../config/travel-activity-window';
 export {};
 export type PlantingStrategy =
   | 'preferred'
@@ -16,7 +17,7 @@ export type FertilizerMode = 'both' | 'normal' | 'organic' | 'smart' | 'none' | 
 
 export type FertilizerLandType = 'blue-crystal' | 'purple-gold' | 'gold' | 'black' | 'red' | 'normal';
 
-export interface AutomationConfig extends RanchAutomationConfig {
+export interface AutomationConfig extends RanchAutomationConfig, TravelAutomationConfig {
   farm: boolean;
   farm_harvest_tiangong: boolean;
   farm_push: boolean;

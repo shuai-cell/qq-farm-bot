@@ -1,10 +1,11 @@
+import type { TravelAutomationConfig } from '@/utils/travel-activity-window'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import api, { getApiErrorMessage } from '@/api'
 
 type RanchFeedStage = 'any' | 'longest' | 'near_harvest'
 
-export interface AutomationConfig {
+export interface AutomationConfig extends Partial<TravelAutomationConfig> {
   ranch_harvest?: boolean
   ranch_buy?: boolean
   ranch_upgrade?: boolean

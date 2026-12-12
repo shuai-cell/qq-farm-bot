@@ -150,6 +150,9 @@ function applyConfigSnapshot(snapshot: Record<string, any> | undefined, options:
                 (next.automation as any)[k] = normalizeFertilizerLandTypes(v, next.automation.fertilizer_land_types);
             } else if (k.startsWith('ranch_')) {
                 (next.automation as any)[k] = normalizeRanchSetting(k, v);
+            } else if (k.startsWith('travel_auto_')) {
+                // setAccountConfigSnapshot 在落盘前统一校验，不把非布尔策略值误转成开关。
+                (next.automation as any)[k] = v;
             } else if (k === 'fertilizer_smart_seconds') {
                 (next.automation as any)[k] = Math.max(30, Math.min(3600, Number(v) || 300));
             } else {

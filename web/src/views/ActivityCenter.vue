@@ -4,7 +4,7 @@ import type { ActivityDirectoryItemDto, ActivityGameplayKey } from '@/stores/act
 import { useNotification } from 'naive-ui/es/notification'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { resolveActivityGameplay } from '@/components/activity/gameplays'
 import ShareRewardActivity from '@/components/activity/ShareRewardActivity.vue'
 import { useAccountStore } from '@/stores/account'
@@ -16,6 +16,7 @@ import AutumnActivityPage from './activity-center/AutumnActivityPage.vue'
 import CharityActivityPage from './activity-center/CharityActivityPage.vue'
 import MilkTeaPage from './activity-center/MilkTeaPage.vue'
 import MugePage from './activity-center/MugePage.vue'
+import ChuanShuActivityPanel from '@/components/activity/ChuanShuActivityPanel.vue'
 import PetDiaryPage from './activity-center/PetDiaryPage.vue'
 import QingMeiActivityPage from './activity-center/QingMeiActivityPage.vue'
 import QixiActivityPage from './activity-center/QixiActivityPage.vue'
@@ -25,6 +26,7 @@ import WeatherActivityPage from './activity-center/WeatherActivityPage.vue'
 
 const props = withDefaults(defineProps<{ space?: 'farm' | 'ranch' }>(), { space: 'farm' })
 const router = useRouter()
+const route = useRoute()
 const notification = useNotification()
 const accountStore = useAccountStore()
 const activityStore = useActivityCenterStore()
@@ -53,7 +55,7 @@ async function openActivity(activity: ActivityDirectoryItemDto) {
 
   selectedActivity.value = gameplay.module.key
   selectedInstanceId.value = activity.instanceId || activity.activityIds.find(id => ['2026092501', '2026110104'].includes(id)) || ''
-  if (['pet', 'wish', 'happy', 'milk', 'muge'].includes(gameplay.module.key))
+  if (['pet', 'wish', 'happy', 'milk', 'muge', 'chuanshu'].includes(gameplay.module.key))
     return
   const detailsLoaded = await activityStore.loadDetails(accountId(), gameplay.module.key)
   if (gameplay.module.key === 'qixi' && currentAccountId.value) {
@@ -62,6 +64,11 @@ async function openActivity(activity: ActivityDirectoryItemDto) {
   else if (gameplay.module.key === 'weather' && currentAccountId.value && detailsLoaded) {
     void activityStore.loadWeatherFriends(String(currentAccountId.value))
   }
+}
+
+function openPetTravel() {
+  selectedActivity.value = null
+  router.push({ name: 'personal', query: { tab: 'travel' } })
 }
 
 function goBack() {
@@ -113,6 +120,15 @@ watch(stellarDetailsAvailable, (available) => {
 onMounted(() => {
   if (props.space === 'farm')
     activityStore.refresh(accountId())
+  if (props.space === 'farm' && route.query.detail === 'chuanshu') {
+    const activity: ActivityDirectoryItemDto = {
+      id: '2026122501', activityIds: ['2026122500', '2026122501'], name: '川蜀纪行',
+      startTime: 1796954400000, endTime: 1799510399000, gameplayKey: 'chuanshu',
+      gameplayTargets: ['chuanshu'], detailTarget: 'chuanshu',
+    }
+    void openActivity(activity)
+    router.replace({ name: 'activity-center' })
+  }
 })
 onUnmounted(() => {
   appStore.activityDetailOpen = false
@@ -127,6 +143,7 @@ onUnmounted(() => {
     @open="openActivity"
   />
   <MugePage v-else-if="selectedActivity === 'muge'" @back="goBack" />
+  <ChuanShuActivityPanel v-else-if="selectedActivity === 'chuanshu'" @back="goBack" @open-travel="openPetTravel" />
   <SweetPotatoPage v-else-if="selectedActivity === 'sweet-potato'" @back="goBack" />
   <MilkTeaPage v-else-if="selectedActivity === 'milk'" @back="goBack" />
   <ShareRewardActivity v-else-if="selectedActivity === 'happy'" :activity-id="selectedInstanceId" @back="goBack" />
