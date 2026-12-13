@@ -53,6 +53,7 @@ async function loadProto(): Promise<void> {
         getResourcePath('proto', 'dogpb.proto'),
         getResourcePath('proto', 'travelpb.proto'),
         getResourcePath('proto', 'cardbookpb.proto'),
+        getResourcePath('proto', 'closefriendpb.proto'),
         getResourcePath('proto', 'skinpb.proto'),
         getResourcePath('proto', 'avatarframepb.proto'),
         getResourcePath('proto', 'bulletinboardpb.proto'),
@@ -259,6 +260,9 @@ async function loadProto(): Promise<void> {
     types.BatchClaimEmailReply = root.lookupType('gamepb.emailpb.BatchClaimEmailReply');
     types.BatchDeleteEmailRequest = root.lookupType('gamepb.emailpb.BatchDeleteEmailRequest');
     types.BatchDeleteEmailReply = root.lookupType('gamepb.emailpb.BatchDeleteEmailReply');
+    types.ReadEmailRequest = root.lookupType('gamepb.emailpb.ReadEmailRequest');
+    types.ReadEmailReply = root.lookupType('gamepb.emailpb.ReadEmailReply');
+    types.EmailDetail = root.lookupType('gamepb.emailpb.EmailDetail');
 
     // 服务器推送通知
     types.LandsNotify = root.lookupType('gamepb.plantpb.LandsNotify');
@@ -363,6 +367,9 @@ async function loadProto(): Promise<void> {
     types.ActivateDogReply = root.lookupType('gamepb.dogpb.ActivateDogReply');
     types.DeployDogRequest = root.lookupType('gamepb.dogpb.DeployDogRequest');
     types.DeployDogReply = root.lookupType('gamepb.dogpb.DeployDogReply');
+    types.ViewDogRequest = root.lookupType('gamepb.dogpb.ViewDogRequest');
+    types.ViewDogReply = root.lookupType('gamepb.dogpb.ViewDogReply');
+    types.DogSkinChangeNotify = root.lookupType('gamepb.dogpb.DogSkinChangeNotify');
     types.WithdrawDogRequest = root.lookupType('gamepb.dogpb.WithdrawDogRequest');
     types.WithdrawDogReply = root.lookupType('gamepb.dogpb.WithdrawDogReply');
     types.AddFoodRequest = root.lookupType('gamepb.dogpb.AddFoodRequest');
@@ -376,8 +383,10 @@ async function loadProto(): Promise<void> {
 
     // 川蜀纪行 · 宠物旅行与明信片卡册（字段仅按固定协议夹具定义）
     for (const name of [
-        'TravelData', 'GetTravelInfoReply', 'GetTravelRedDotReply', 'ClaimInitialItemReply',
-        'GetMapRequest', 'GetMapReply', 'GetDiariesRequest', 'GetDiariesReply',
+        'TravelData', 'GetTravelInfoReply', 'GetTravelRedDotRequest', 'GetTravelRedDotReply', 'ClaimInitialItemReply',
+        'TravelSummaryNotify', 'TravelRedDotNotify',
+        'GetMapRequest', 'GetMapReply', 'MarkRedDotRequest', 'MarkRedDotReply', 'GetDiariesRequest', 'GetDiariesReply',
+        'TravelMapCity', 'TravelDiary', 'TravelRewardEntry', 'TravelRewardGroup', 'TravelSettlement',
         'ListSentInvitesReply', 'ListReceivedInvitesReply', 'TravelReceivedInvite',
         'PlaceItemRequest', 'PlaceItemReply', 'SendInviteRequest', 'SendInviteReply',
         'ClaimLetterRequest', 'ClaimLetterReply', 'ClaimSettleRequest', 'ClaimSettleReply',
@@ -385,9 +394,25 @@ async function loadProto(): Promise<void> {
     types.TravelGrowthFundOperateRequest = root.lookupType('gamepb.travelpb.GrowthFundOperateRequest');
     for (const name of [
         'GetCardBookRequest', 'GetCardBookReply', 'GetDailyQuotaRequest', 'GetDailyQuotaReply',
-        'GetFriendCardCountsRequest', 'GetFriendCardCountsReply',
+        'CardBookCard', 'GetFriendCardCountsRequest', 'GetFriendCardCountsReply', 'ClearNewCardsRequest', 'ClearNewCardsReply',
+        'CardBookChangedNotify', 'CardBookRedDotNotify', 'GiftCardRequest', 'GiftCardReply',
         'UnlockCardByFragmentRequest', 'UnlockCardByFragmentReply',
     ]) types[`CardBook${name}`] = root.lookupType(`gamepb.cardbookpb.${name}`);
+    for (const name of [
+        'CloseFriend', 'CloseFriendApplication',
+        'GetCloseFriendsRequest', 'GetCloseFriendsReply',
+        'GetCloseFriendApplicationsRequest', 'GetCloseFriendApplicationsReply',
+        'MarkCloseFriendApplicationsViewedRequest', 'MarkCloseFriendApplicationsViewedReply',
+        'AcceptCloseFriendRequest', 'AcceptCloseFriendReply',
+        'GetCloseFriendCandidatesRequest', 'GetCloseFriendCandidatesReply',
+        'MarkCloseFriendCandidatesViewedRequest', 'MarkCloseFriendCandidatesViewedReply',
+        'GetCloseFriendInteractionsRequest', 'GetCloseFriendInteractionsReply',
+        'MarkCloseFriendInteractionsViewedRequest', 'MarkCloseFriendInteractionsViewedReply',
+        'ClaimCloseFriendRewardRequest', 'ClaimCloseFriendRewardReply',
+        'SetCloseFriendRemarkRequest', 'SetCloseFriendRemarkReply',
+        'CloseFriendCandidateAvailableNotify', 'CloseFriendApplicationReceivedNotify',
+        'CloseFriendRelationChangeNotify', 'CloseFriendNewInteractionNotify',
+    ]) types[name] = root.lookupType(`gamepb.closefriendpb.${name}`);
 
     // 皮肤
     types.SkinsOwnedRequest = root.lookupType('gamepb.skinpb.SkinsOwnedRequest');

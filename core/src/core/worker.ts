@@ -1116,6 +1116,15 @@ async function handleApiCall(msg: any): Promise<void> {
                 case 'getDailyGiftOverview':
                     result = await getDailyGiftOverview(args[0] === true);
                     break;
+                case 'getMailbox':
+                    result = await require('../services/email').getMailbox(args[0], args[1]);
+                    break;
+                case 'readMailbox':
+                    result = await require('../services/email').readMailbox(args[0], args[1], args[2]);
+                    break;
+                case 'claimMailbox':
+                    result = await require('../services/email').claimMailbox(args[0], args[1], args[2]);
+                    break;
                 case 'redeemGiftCode':
                     result = await require('../services/gift-code').redeemGiftCode(args[0], args[1]);
                     break;
@@ -1130,6 +1139,7 @@ async function handleApiCall(msg: any): Promise<void> {
                 case 'getTravelDiaries':
                 case 'getTravelPass':
                 case 'claimTravelPass':
+                case 'markTravelPassViewed':
                 case 'claimTravelInitialItem':
                 case 'claimTravelLetter':
                 case 'claimTravelSettle':
@@ -1138,6 +1148,15 @@ async function handleApiCall(msg: any): Promise<void> {
                     break;
                 case 'getTravelCardHolders':
                     result = await require('../services/activity-center').getTravelCardHolders(args[0]);
+                    break;
+                case 'clearTravelNewCards':
+                    result = await require('../services/activity-center').clearTravelNewCards(undefined, args[0]);
+                    break;
+                case 'giftTravelCard':
+                    result = await require('../services/activity-center').giftTravelCard(undefined, args[0], args[1]);
+                    break;
+                case 'markTravelRedDots':
+                    result = await require('../services/activity-center').markTravelRedDots(args[0]);
                     break;
                 case 'placeTravelItem':
                 case 'sendTravelInvite':

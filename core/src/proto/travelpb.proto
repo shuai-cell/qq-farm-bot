@@ -13,9 +13,9 @@ import "corepb.proto";
 //
 // 抓包实测的请求/回包（hex 长度均为解密后长度）：
 //   GetTravelInfo       空 -> {1: TravelData}           690~760B
-//   GetTravelRedDot     空 -> {1: bytes}                2B（空=无红点）
+//   GetTravelRedDot     空 -> {1: TravelRedDotData}     2B（空=无红点）
 //   ClaimInitialItem    空 -> {1: TravelData}           690B
-//   GetMap              空 -> 空                        0B
+//   GetMap              空 -> {1: [TravelMapCity]}
 //   ListReceivedInvites 空 -> 空                        0B
 //   GetDiaries          {1: 0} -> 空                    0B
 //   ListSentInvites     空 -> {1: [TravelInvite], 3: n} 1082B
@@ -79,18 +79,17 @@ message TravelFoodEntry {
 
 message TravelField10 {
     int64 field_1 = 1;
-    int64 field_2 = 2;
+    repeated corepb.Item items = 2;
 }
 
 // 本次已结伴的好友（TravelData.field 11，repeated）。
 // 2026-12-11「信.har」实测一条：{1: 1224669173, 2: "非仙", 3: 头像URL, 4: 1}。
-// 之前误当成单数 {4: 人数}，所以「同行名单」只能从 ListSentInvites 的 state=6 猜，
-// 实际这里直接给 uid/昵称/头像，人数 = 列表长度。
+// 单人仍可能下发仅含 {4:flag} 的占位项；仅统计带正 UID 的行程好友。
 message TravelCompanion {
     int64 uid = 1;
     string nickname = 2;
     string avatar = 3;
-    int64 flag = 4;      // 实测 1，语义未证实
+    int64 flag = 4;      // 实测 1、2，语义未证实
 }
 
 // 宠物旅行期间寄回来的信（TravelData.field 9，repeated）。
@@ -106,25 +105,23 @@ message TravelLetter {
     int64 begin_time = 6;
 }
 
-// TravelData.field 6：游历结算单。
-// 2026-12-11 多份抓包逐帧对照（15:21 / xin1 / xin2 / 看护和收回 / 购买行囊食物1）：
-//   待领结算：{2:[{city_id, end_time=归家时刻,…}], 3:bytes(1):01}，field_1 缺失
-//   已领结算：{1:bytes(1):65, 2:[同上], 3:bytes(1):01}   ← 0x65 就是「已领取」标记
-//   旅行中　：bytes(0)（空 message / 空 bytes），没有城市记录
-// 所以「游历结算待领」= cities 非空且 field_1 为空；别用 status 判，status 是行程序号。
-// 以前按 string note 声明会把 message 当 utf8 硬解，这里改成 message。
-message TravelSettle {
-    bytes field_1 = 1;
-    repeated TravelSettleCity cities = 2;
-    bytes field_3 = 3;
+// 12-13 #69、#113、#253：结算和日记共享分组，同一物品可能出现在不同组。
+message TravelRewardEntry {
+    corepb.Item item = 1;
+    bool is_new = 2; // 首次解锁明信片标记
 }
 
-message TravelSettleCity {
-    int64 city_id = 1;
-    int64 end_time = 2;
-    int64 field_3 = 3;
-    int64 field_4 = 4;
-    bytes field_5 = 5;
+message TravelRewardGroup {
+    int64 category = 1;
+    repeated TravelRewardEntry entries = 2;
+}
+
+message TravelSettlement {
+    repeated int64 event_ids = 3 [packed = true];
+    repeated TravelRewardGroup groups = 4;
+    int64 companion_uid = 5;
+    repeated int64 field_6 = 6 [packed = true];
+    repeated int64 field_7 = 7 [packed = true];
 }
 
 message TravelData {
@@ -133,16 +130,17 @@ message TravelData {
     // 行程序号（2026-12-11 逐帧对照）：第 1 次旅行中=1、归家待结算仍是 1、
     // 领完结算=0、第 2 次出发与旅行中=2。不是状态枚举：
     // 判断「旅行中」看 trip.dog_states 里的 state=2 + end_time，
-    // 判断「结算待领」看 settle 的 cities / field_1。
+    // f5 是待结算明细，f6 是独立的红点快照。
     int64 status = 3;
     TravelPlacement placement = 4;
-    TravelSettle settle = 6;
+    TravelSettlement settlement = 5;
+    TravelRedDotData red_dots = 6;
     repeated corepb.Item remaining = 7;  // 投入后剩余库存
     repeated TravelFoodEntry foods = 8;
     repeated TravelLetter letters = 9;   // 宠物寄回来的信
     TravelField10 field_10 = 10;
     repeated TravelCompanion companions = 11;
-    string invite_code = 12;             // 与 SendInviteReply.invite_code 相同
+    string trip_uuid = 12;               // 本方当前行程 UUID；不等于收方定向 invite_uuid
 }
 
 // TravelData.field 1：宠物游历等级。
@@ -157,9 +155,33 @@ message GetTravelInfoReply {
     TravelData data = 1;
 }
 
-message GetTravelRedDotReply {
-    bytes field_1 = 1;   // 空 bytes = 无红点
+message TravelRedDotMark {
+    int64 kind = 1;
+    int64 id = 2;
 }
+
+message TravelRedDotData {
+    repeated int64 ids = 1 [packed = true]; // 101 是可清除的编号，不是领取凭证
+    repeated TravelMapCity cities = 2;
+    repeated int64 diary_ids = 3 [packed = true];
+    int64 field_5 = 5;
+}
+
+message GetTravelRedDotRequest {}
+message GetTravelRedDotReply {
+    TravelRedDotData red_dots = 1;
+}
+
+message MarkRedDotRequest {
+    repeated TravelRedDotMark marks = 1;
+}
+
+message MarkRedDotReply {
+    TravelRedDotData red_dots = 1;
+}
+
+message TravelRedDotNotify { TravelRedDotData red_dots = 1; }
+message TravelSummaryNotify { TravelData data = 1; }
 
 // 领取宠物寄回的信件奖励。
 // 2026-12-11「信.har」实测：请求 {1: 1}（bodyLen 2），回包 {1: [{1: 1005, 2: 20}]}。
@@ -180,16 +202,27 @@ message ClaimSettleRequest {}
 
 message ClaimSettleReply {
     TravelData data = 1;
+    TravelSettlement settlement = 2;
 }
 
 message ClaimInitialItemReply {
     TravelData data = 1;
 }
 
-// 请求体字段号未知：抓包里的 GetMap 是空请求、空回包。
+// GetMap 是空请求；响应 field_1 为已发现地点历史。
 message GetMapRequest {}
 
-message GetMapReply {}
+message TravelMapCity {
+    int64 city_id = 1;
+    int64 first_discovered_at = 2;
+    int64 visit_count = 3;
+    int64 is_new = 4;
+    repeated int64 card_ids = 5 [packed = true]; // 本城已获得的事件明信片
+}
+
+message GetMapReply {
+    repeated TravelMapCity cities = 1;
+}
 
 // 抓包实际发送 {1: 0}，回包空（当时没有明信片）。
 message GetDiariesRequest {
@@ -204,17 +237,17 @@ message GetDiariesRequest {
 //    14:"成都", 16:4010101, 18:"非仙"}
 // 7 是本次旅行的全部奖励（基础 288 + 随机 + 事件卡 + 剩余 + 信件 20），与结算单一致。
 message TravelDiary {
-    int64 state = 1;                  // 1 = 已查看（界面盖「已查看」印章）
-    int64 created_at = 2;
+    int64 diary_id = 1;                // 递增日记序号，也是 kind=3 红点 ID
+    int64 end_time = 2;
     string content = 3;               // 富文本：<b>…</b> / <color=#ff7418>…</color>
     string city = 4;
-    string title = 5;                 // 服务端未下发
+    string second_city = 5;
     string dog_name = 6;
-    repeated corepb.Item rewards = 7;
+    repeated TravelRewardGroup groups = 7;
     int64 field_8 = 8;                // 实测 = city_id
     int64 field_9 = 9;
     int64 dog_id = 10;
-    bytes companion_uid = 11;         // uid varint，与 SendInvite 同编码
+    repeated int64 event_ids = 11 [packed = true]; // 本程触发事件，与 TravelSettlement.f3 同源
     string date_text = 12;            // "2026年12月11日"
     string weather = 13;              // "晴"
     string city_name = 14;
@@ -243,6 +276,7 @@ message TravelFriend {
 
 message TravelInvite {
     TravelFriend friend = 1;
+    int64 sent_flag = 2; // #303 发送后变为 1，此时 state 仍为 1
     // 仅 state=3（好友在旅行中）时下发：好友本次出发时刻 / 预计归家时刻。
     // 2026-12-11 15:04 实测：1796962642 → 1796975890，界面显示「旅行中 2时44分」= now - begin_time。
     int64 begin_time = 3;
@@ -252,21 +286,22 @@ message TravelInvite {
 
 message ListSentInvitesReply {
     repeated TravelInvite invites = 1;
+    int64 field_2 = 2;
     int64 total = 3;
 }
 
 // 收到的邀请是扁平结构，与 ListSentInvites 的 {friend + state} 完全不同
 // （2026-12-11 15:04 实测 147B，此前的抓包里该接口一直返回空，所以没暴露）。
 message TravelReceivedInvite {
-    int64 state = 1;          // 实测 1 = 待处理
+    int64 trip_seq = 1;       // 邀请方行程序号，原样回填 PlaceItem.f5
     int64 uid = 2;            // 邀请人 uid
     string nickname = 3;
     string avatar = 4;
     int64 duration_sec = 5;   // 实测 11952 = 整段行程秒数（出发→归家）
-    int64 field_6 = 6;        // 实测 51，语义未知
+    int64 elapsed_sec = 6;
     int64 duration_min = 7;   // 实测 240，与出发页「约 4 小时」一致
-    int64 field_8 = 8;        // 实测 1
-    string invite_code = 9;   // 邀请码 uuid，等于发送方的 TravelData.invite_code
+    int64 state = 8;          // 1 待处理、2 已同行
+    string invite_uuid = 9;   // 本次定向邀请 UUID；不等于邀请方 TravelData.trip_uuid
 }
 
 message ListReceivedInvitesReply {
@@ -279,12 +314,12 @@ message PlaceItemRequest {
     corepb.Item food = 1;
     corepb.Item toy = 2;
     int64 dog_id = 3;
-    // 同游出发参数（2026-12-11 15:04 小号接受邀请后出发实测，请求体 68B）：
-    //   4 = 邀请人 uid（1220537209），5 = 1，6 = 邀请码 uuid（与 ListReceivedInvites.field 9 一致）
+    // 同游出发：4=邀请人 uid，5=邀请方行程序号（SendInviteReply.f1 / TravelReceivedInvite.f1），
+    // 6=收到的定向 invite_uuid（TravelReceivedInvite.f9），不得回填邀请方 trip_uuid。
     // 单人出发时三者分别为 0 / 0 / ""（28B）。
     int64 companion_uid = 4;
-    int64 companion_flag = 5;
-    string invite_code = 6;
+    int64 trip_seq = 5;
+    string invite_uuid = 6;
 }
 
 message PlaceItemReply {
@@ -301,9 +336,9 @@ message SendInviteRequest {
 
 // 实测 42B：{1: 1, 2: 30, 3: "<uuid>"}
 message SendInviteReply {
-    int64 status = 1;
+    int64 trip_seq = 1; // 等于邀请方 TravelData.f3，不是成功/失败枚举
     int64 expire_minutes = 2;
-    string invite_code = 3;
+    string trip_uuid = 3; // 邀请方当前行程 UUID；收方拿到独立的定向 invite_uuid
 }
 
 // 川蜀纪行的战令走 ActivityService.Operate 的两个全局 selector：
@@ -313,4 +348,14 @@ message SendInviteReply {
 message GrowthFundOperateRequest {
     int64 activity_id = 1;
     int64 operate_type = 2;
+    GrowthFundOperateExtension field_202 = 202; // Operate(101) 持久化游标更新
+}
+
+message GrowthFundOperateCursor {
+    int64 field_1 = 1;
+    int64 field_2 = 2; // 等于当前达成档位，如 1→2
+}
+
+message GrowthFundOperateExtension {
+    GrowthFundOperateCursor field_1 = 1;
 }

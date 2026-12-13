@@ -2,6 +2,8 @@
  * 拜访好友策略 - 访问逻辑、好友分析、错误处理、安静时段
  */
 
+import type { FriendFarmReason } from './api';
+
 const { PlantPhase } = require('../../config/config');
 const { getPlantName, getPlantById } = require('../../config/gameConfig');
 const {
@@ -575,12 +577,13 @@ async function runFarmingWithFallback(
     stopWhenExpLimit: boolean = false,
     snapshotKey: string = '',
     propagateErrors: boolean = false,
+    enterReason: FriendFarmReason = 2,
 ): Promise<FarmingOutcome> {
     const target: number[] = filterRecentHelp(hostGid, Array.isArray(ids) ? ids : [], snapshotKey);
     if (target.length === 0) return emptyFarmingOutcome();
     markRecentHelp(hostGid, target, 'in_flight', HELP_IN_FLIGHT_TTL_MS, snapshotKey);
     try {
-        const batch: FarmingOutcome = await helpFarming(hostGid, target, stopWhenExpLimit);
+        const batch: FarmingOutcome = await helpFarming(hostGid, target, stopWhenExpLimit, enterReason);
         if (batch.effect === 'noop') {
             markRecentHelp(hostGid, target, 'noop', HELP_RESULT_TTL_MS, snapshotKey);
             return batch;
@@ -598,7 +601,7 @@ async function runFarmingWithFallback(
         for (const landId of target) {
             markRecentHelp(hostGid, [landId], 'in_flight', HELP_IN_FLIGHT_TTL_MS, snapshotKey);
             try {
-                const outcome: FarmingOutcome = await helpFarming(hostGid, [landId], stopWhenExpLimit);
+                const outcome: FarmingOutcome = await helpFarming(hostGid, [landId], stopWhenExpLimit, enterReason);
                 outcomes.push(outcome);
                 if (outcome.effect === 'noop') markRecentHelp(hostGid, [landId], 'noop', HELP_RESULT_TTL_MS, snapshotKey);
                 else if (outcome.effect === 'confirmed') markRecentHelp(hostGid, outcome.landIds, 'confirmed', HELP_RESULT_TTL_MS, snapshotKey);
@@ -763,6 +766,7 @@ interface VisitResult {
 
 /** 单次访问要做哪几件事；默认全做，保持老调用方的行为不变。 */
 export interface VisitFriendOptions {
+    enterReason?: FriendFarmReason;
     allowSteal?: boolean;
     allowHelp?: boolean;
     allowBad?: boolean;
@@ -783,6 +787,7 @@ export async function visitFriend(
     options: VisitFriendOptions = {},
 ): Promise<VisitResult> {
     const { gid, name } = friend;
+    const enterReason = options.enterReason ?? 2;
     const allowSteal: boolean = options.allowSteal !== false;
     const allowBad: boolean = options.allowBad !== false;
     const ignoreExpLimit: boolean = !!options.ignoreExpLimit;
@@ -828,7 +833,7 @@ export async function visitFriend(
 
     let enterReply: any;
     try {
-        enterReply = await enterFriendFarm(gid);
+        enterReply = await enterFriendFarm(gid, 'normal', enterReason);
     } catch (e: any) {
         if (autoFarmSocialItemsEnabled) networkEvents.removeListener('farmSocialEventsChanged', captureTargetFarmSocialEvents);
         // 连接异常交给整轮巡查处理，不能当作单个好友失败后继续扫名单。
@@ -908,7 +913,7 @@ export async function visitFriend(
             const allExpIds: number[] = [10005, 10006, 10007];
             const allowByExp: boolean = (!effectiveStopWhenExpLimit) || (schedulerRef().canGetExpByCandidates(allExpIds) && schedulerRef().getCanGetHelpExp());
             if (allHelpLandIds.length > 0 && allowByExp) {
-                const outcome: FarmingOutcome = await runFarmingWithFallback(gid, allHelpLandIds, stopWhenExpLimit, getHelpSnapshotKey(lands));
+                const outcome: FarmingOutcome = await runFarmingWithFallback(gid, allHelpLandIds, stopWhenExpLimit, getHelpSnapshotKey(lands), false, enterReason);
                 if (outcome.landCount > 0) {
                     const parts: string[] = [];
                     if (status.needWeed.length) parts.push(`草${status.needWeed.length}`);
@@ -1042,4 +1047,3 @@ export async function deleteFriend(friendGid: any): Promise<{ ok: true; gid: num
     });
     return { ok: true, gid };
 }
-

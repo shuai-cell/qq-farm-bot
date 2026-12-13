@@ -13,6 +13,7 @@ import { useTravelStore } from '@/stores/travel'
 type TravelTab = 'trip' | 'map' | 'memory' | 'coop' | 'diary'
 
 const emit = defineEmits<{ 'open-pass': [] }>()
+const props = withDefaults(defineProps<{ active?: boolean }>(), { active: true })
 
 const accountStore = useAccountStore()
 const travelStore = useTravelStore()
@@ -31,6 +32,16 @@ const TABS: Array<{ key: TravelTab, label: string }> = [
 ]
 
 const activeTab = ref<TravelTab>('trip')
+const reminders = computed(() => {
+  const dots = activity.value?.redDots
+  return {
+    trip: dots?.ids.includes('101'),
+    map: !!dots?.cities.length,
+    diary: !!dots?.diaries.length,
+    coop: dots?.invitation,
+    memory: false,
+  }
+})
 
 function accountId() {
   return String(currentAccountId.value || '')
@@ -44,52 +55,78 @@ const pendingMap = computed<Record<string, boolean>>(() => pending.value ?? {})
 
 async function refresh() {
   const id = accountId()
-  if (!id || loading.value)
+  if (!id || loading.value || Object.values(pending.value).some(Boolean))
     return
   await travelStore.load(id, true)
 }
 
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 function onVisibilityChange() {
-  if (document.visibilityState === 'visible' && activity.value?.active)
+  if (props.active && document.visibilityState === 'visible' && activity.value?.active)
     void refresh()
 }
 
-onMounted(() => {
-  void refresh()
+function startPolling() {
+  if (refreshTimer)
+    return
   refreshTimer = setInterval(() => {
-    if (document.visibilityState === 'visible' && activity.value?.active && !loading.value)
+    if (props.active && document.visibilityState === 'visible' && activity.value?.active && !loading.value)
       void refresh()
   }, 45_000)
+}
+
+function stopPolling() {
+  if (!refreshTimer)
+    return
+  clearInterval(refreshTimer)
+  refreshTimer = undefined
+}
+
+onMounted(() => {
   document.addEventListener('visibilitychange', onVisibilityChange)
+  if (props.active)
+    startPolling()
 })
 
 onUnmounted(() => {
-  if (refreshTimer)
-    clearInterval(refreshTimer)
+  stopPolling()
   document.removeEventListener('visibilitychange', onVisibilityChange)
+})
+
+watch(() => props.active, (active, wasActive) => {
+  if (active) {
+    startPolling()
+    if (!wasActive)
+      void refresh()
+  }
+  else {
+    stopPolling()
+  }
 })
 
 watch(currentAccountId, () => {
   companion.value = null
   activeTab.value = 'trip'
-  void refresh()
-})
+  void travelStore.load(accountId(), true)
+}, { immediate: true })
 
 function place(input: { foodId: string, foodCount?: number, toyId: string, dogId: string, companionUid?: string, inviteCode?: string }) {
-  travelStore.place(accountId(), input).then(() => {
-    companion.value = null
-  }).catch(() => {})
+  const id = accountId()
+  travelStore.place(id, input).then((result) => {
+    if (result && accountId() === id)
+      companion.value = null
+  })
 }
 /**
  * 出发前还有狗在看家：先收回再出发。
  * 守护与旅行互斥，服务端会直接拒绝带着守护狗出发，所以顺序必须是 WithdrawDog → PlaceItem。
  */
 async function recallAndPlace(input: { foodId: string, foodCount?: number, toyId: string, dogId: string, companionUid?: string, inviteCode?: string }) {
-  if (activity.value?.guardDogId) {
+  const id = accountId()
+  if (activity.value?.guardDogId === input.dogId) {
     // mutate 失败返回 null（并已弹失败 toast），收回没成功就别继续出发
-    const withdrawn = await travelStore.withdrawGuardDog(accountId())
-    if (!withdrawn)
+    const withdrawn = await travelStore.withdrawGuardDog(id)
+    if (!withdrawn || id !== accountId() || withdrawn.dogId !== input.dogId)
       return
   }
   place(input)
@@ -166,6 +203,7 @@ function claimInitial() {
         @click="activeTab = tab.key"
       >
         {{ tab.label }}
+        <span v-if="reminders[tab.key]" class="pet-travel__dot" aria-label="有新内容" />
       </button>
     </nav>
 
@@ -183,6 +221,13 @@ function claimInitial() {
     </div>
 
     <div v-else class="pet-travel__body">
+      <button
+        v-if="activity?.active && reminders[activeTab]" type="button" class="pet-travel__refresh"
+        :disabled="loading || pending.reminders" @click="travelStore.clearReminders(accountId(), activeTab)"
+      >
+        {{ pending.reminders ? '处理中…' : '清除此页提醒' }}
+      </button>
+      <p v-if="error" role="alert">刷新失败，显示上次结果：{{ error }}</p>
       <ul v-if="activity?.warnings?.length" class="pet-travel__warnings" aria-live="polite">
         <li v-for="(warning, index) in activity.warnings" :key="`${index}-${warning}`">{{ warning }}</li>
       </ul>
@@ -222,6 +267,14 @@ function claimInitial() {
 </template>
 
 <style scoped>
+.pet-travel__dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e85c49;
+  vertical-align: top;
+}
 .pet-travel {
   display: flex;
   min-width: 0;

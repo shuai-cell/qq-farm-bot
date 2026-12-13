@@ -26,6 +26,7 @@ const { readWebBuildInfo } = require('./web-version');
 const { mountWxLoginRoutes } = require('./wx-login-routes');
 const { mountQqLoginRoutes } = require('./qq-login-routes');
 const { mountPluginRoutes } = require('./plugin-routes');
+const { mountMailboxRoutes } = require('./mailbox-routes');
 const {
     setupSocketIO,
     emitRealtimeStatus: _emitStatus,
@@ -141,6 +142,7 @@ function startAdminServer(dataProvider: any): void {
     mountFriendRoutes(app, ctx);
     mountAccountRoutes(app, ctx);
     mountActivityCenterRoutes(app, ctx);
+    mountMailboxRoutes(app, ctx);
     mountCommerceRoutes(app, ctx);
     mountSystemUpdateRoutes(app, ctx);
     mountPluginRoutes(app, ctx);

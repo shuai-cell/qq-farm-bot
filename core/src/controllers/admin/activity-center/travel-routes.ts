@@ -5,13 +5,25 @@ import type { ActivityRouteContext } from './types';
 export function mountTravelActivityRoutes({ app, ctx, withAccount, mountGet }: ActivityRouteContext): void {
     mountGet('/api/activity-center/travel', 'getTravelActivity');
     mountGet('/api/activity-center/travel/map', 'getTravelMap');
+    app.post('/api/activity-center/travel/reminders/view', withAccount((id, req) => (
+        ctx.provider.markTravelRedDots(id, req.body?.section)
+    )));
     mountGet('/api/activity-center/travel/diaries', 'getTravelDiaries');
     mountGet('/api/activity-center/travel/pass', 'getTravelPass');
     app.get('/api/activity-center/travel/card/holders', withAccount((accountId: string, req: Request) => (
         ctx.provider.getTravelCardHolders(accountId, req.query?.cardId)
     )));
+    app.post('/api/activity-center/travel/card/clear-new', withAccount((accountId: string, req: Request) => (
+        ctx.provider.clearTravelNewCards(accountId, req.body?.cardIds)
+    )));
+    app.post('/api/activity-center/travel/card/gift', withAccount((accountId: string, req: Request) => (
+        ctx.provider.giftTravelCard(accountId, req.body?.targetUid, req.body?.cardId)
+    )));
     app.post('/api/activity-center/travel/pass/claim', withAccount((accountId: string) => (
         ctx.provider.claimTravelPass(accountId)
+    )));
+    app.post('/api/activity-center/travel/pass/viewed', withAccount((accountId: string) => (
+        ctx.provider.markTravelPassViewed(accountId)
     )));
     app.post('/api/activity-center/travel/place', withAccount((accountId: string, req: Request) => (
         ctx.provider.placeTravelItem(accountId, {
@@ -21,7 +33,7 @@ export function mountTravelActivityRoutes({ app, ctx, withAccount, mountGet }: A
             toyCount: req.body?.toyCount,
             dogId: req.body?.dogId,
             companionUid: req.body?.companionUid,
-            inviteCode: req.body?.inviteCode,
+            inviteUuid: req.body?.inviteUuid ?? req.body?.inviteCode,
         })
     )));
     app.post('/api/activity-center/travel/invite/send', withAccount((accountId: string, req: Request) => (

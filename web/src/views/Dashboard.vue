@@ -2,6 +2,7 @@
 import { useIntervalFn } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, ref, watch } from 'vue'
+import MailboxDialog from '@/components/MailboxDialog.vue'
 import RunLogPanel from '@/components/RunLogPanel.vue'
 import LevelForecast from '@/components/LevelForecast.vue'
 import EmptyState from '@/components/ui/EmptyState.vue'
@@ -19,6 +20,8 @@ const {
 } = storeToRefs(statusStore)
 const { currentAccountId, currentAccount } = storeToRefs(accountStore)
 const isOnline = computed(() => !!currentAccount.value?.running && status.value?.connection?.connected === true)
+const mailboxOpen = ref(false)
+watch([currentAccountId, isOnline], () => { mailboxOpen.value = false })
 const { dashboardItems } = storeToRefs(bagStore)
 const lastBagFetchAt = ref(0)
 
@@ -331,6 +334,18 @@ useIntervalFn(updateCountdowns, 1000)
               <span v-if="platformLabel" class="ov-presence__item">{{ platformLabel }}</span>
             </div>
           </div>
+          <button
+            class="ov-mailbox" type="button" aria-label="打开游戏收件箱" aria-haspopup="dialog"
+            :title="isOnline ? '收件箱' : '账号在线后可收取邮件'" :disabled="!isOnline || !currentAccountId"
+            @click="mailboxOpen = true"
+          >
+            <span class="i-carbon-email" aria-hidden="true" />
+          </button>
+          <MailboxDialog
+            v-if="mailboxOpen && currentAccountId && isOnline" :key="currentAccountId"
+            :account-id="currentAccountId" :account-name="displayName"
+            @close="mailboxOpen = false" @claimed="refreshBag(true)"
+          />
         </div>
 
         <div class="ov-exp">
@@ -538,6 +553,23 @@ useIntervalFn(updateCountdowns, 1000)
   align-items: center;
   gap: 14px;
 }
+
+.ov-mailbox {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 11px;
+  color: var(--ui-primary);
+  background: var(--ui-surface-soft);
+  font-size: 21px;
+  cursor: pointer;
+}
+.ov-mailbox:hover:not(:disabled) { background: color-mix(in srgb, var(--ui-primary) 15%, transparent); }
+.ov-mailbox:disabled { color: var(--ui-subtle); cursor: not-allowed; }
 
 .ov-avatar {
   position: relative;

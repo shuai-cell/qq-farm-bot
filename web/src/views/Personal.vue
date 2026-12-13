@@ -27,7 +27,7 @@ const tabPanels: Record<PersonalTab, any> = {
   task: TaskPanel,
 }
 
-const visitedTabs = ref<PersonalTab[]>(['farm'])
+const visitedTabs = ref<PersonalTab[]>([currentTab.value])
 
 watch(currentTab, (tab) => {
   if (!visitedTabs.value.includes(tab))
@@ -63,7 +63,7 @@ watch(() => route.query.tab, (tab) => {
 
     <div class="min-w-0">
       <div v-for="tab in visitedTabs" v-show="tab === currentTab" :key="tab">
-        <PetTravelPanel v-if="tab === 'travel'" @open-pass="openTravelPass" />
+        <PetTravelPanel v-if="tab === 'travel'" :active="currentTab === 'travel'" @open-pass="openTravelPass" />
         <component :is="tabPanels[tab]" v-else />
       </div>
     </div>

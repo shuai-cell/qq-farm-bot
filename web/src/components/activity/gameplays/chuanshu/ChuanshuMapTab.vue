@@ -138,9 +138,13 @@ function select(city: TravelCityDto) {
             <div class="detail__head">
               <b>{{ displayName(selected) }}</b>
               <span class="detail__state" :class="{ 'detail__state--found': selected.discovered }">
-                {{ selected.discovered ? '已发现' : '未发现' }}
+                {{ selected.isNew ? '新发现' : selected.discovered ? '已发现' : '未发现' }}
               </span>
             </div>
+            <p v-if="selected.firstDiscoveredAt" class="detail__desc">
+              首次发现：{{ new Date(selected.firstDiscoveredAt * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) }}
+              <template v-if="selected.visitCount"> · 到访 {{ selected.visitCount }} 次</template>
+            </p>
             <p class="detail__desc">
               {{ selected.hidden && !selected.discovered ? '隐藏地点，首次到访后揭晓。' : selected.desc }}
             </p>
@@ -194,7 +198,7 @@ function select(city: TravelCityDto) {
         <span class="city__body">
           <span class="city__head">
             <b>{{ displayName(city) }}</b>
-            <span class="city__state">{{ city.discovered ? '已发现' : '未发现' }}</span>
+            <span class="city__state">{{ city.isNew ? '新发现' : city.discovered ? '已发现' : '未发现' }}</span>
           </span>
           <span class="city__desc">
             {{ city.hidden && !city.discovered ? '隐藏地点，首次到访后揭晓。' : city.desc }}

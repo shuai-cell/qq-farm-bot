@@ -1,0 +1,133 @@
+syntax = "proto3";
+
+package gamepb.closefriendpb;
+
+// v2.0 §5；仅定义有记录的接口。field_N 为业务语义待核实的实测字段。
+service CloseFriendService {
+    rpc GetCloseFriends(GetCloseFriendsRequest) returns (GetCloseFriendsReply);
+    rpc GetCloseFriendApplications(GetCloseFriendApplicationsRequest) returns (GetCloseFriendApplicationsReply);
+    rpc MarkCloseFriendApplicationsViewed(MarkCloseFriendApplicationsViewedRequest) returns (MarkCloseFriendApplicationsViewedReply);
+    rpc AcceptCloseFriend(AcceptCloseFriendRequest) returns (AcceptCloseFriendReply);
+    rpc GetCloseFriendCandidates(GetCloseFriendCandidatesRequest) returns (GetCloseFriendCandidatesReply);
+    rpc MarkCloseFriendCandidatesViewed(MarkCloseFriendCandidatesViewedRequest) returns (MarkCloseFriendCandidatesViewedReply);
+    rpc GetCloseFriendInteractions(GetCloseFriendInteractionsRequest) returns (GetCloseFriendInteractionsReply);
+    rpc MarkCloseFriendInteractionsViewed(MarkCloseFriendInteractionsViewedRequest) returns (MarkCloseFriendInteractionsViewedReply);
+    rpc ClaimCloseFriendReward(ClaimCloseFriendRewardRequest) returns (ClaimCloseFriendRewardReply);
+    rpc SetCloseFriendRemark(SetCloseFriendRemarkRequest) returns (SetCloseFriendRemarkReply);
+}
+
+message CloseFriendDisplayItem {
+    int64 id = 1;
+    int64 field_2 = 2;
+    int64 field_4 = 4;
+}
+
+message CloseFriendSummary {
+    int64 field_1 = 1;
+    int64 field_2 = 2;
+    int64 field_3 = 3;
+    int64 field_4 = 4;
+}
+
+message CloseFriend {
+    int64 gid = 1;
+    int32 relation_type = 2;
+    string nickname = 3;
+    string avatar = 4;
+    string remark = 5; // 当前账号对对方的单向备注
+    int32 field_6 = 6;
+    int64 field_7 = 7;
+    int64 field_8 = 8;
+    int32 reward_flag = 10; // 领奖前为 1，领奖后缺省
+    CloseFriendSummary field_11 = 11;
+    int32 level = 12;
+    repeated CloseFriendDisplayItem display_items = 13;
+    string field_15 = 15; // 两端均为空串
+}
+
+// H#79、H#84、H#344 的申请布局独立于关系记录。
+message CloseFriendApplication {
+    int64 gid = 1;
+    string nickname = 2;
+    string avatar = 3;
+    int32 field_4 = 4;
+    int32 field_5 = 5;
+    int64 applied_at = 6;
+    int32 field_7 = 7;
+    int32 level = 8;
+    repeated CloseFriendDisplayItem display_items = 9;
+}
+
+message FriendBrief {
+    // H#362 只确认摘要的 f7={1:4,2:1,3:120}，其余字段号待核实。
+    message Relation {
+        int32 field_1 = 1;
+        int32 field_2 = 2;
+        int64 field_3 = 3;
+    }
+    Relation field_7 = 7;
+}
+
+message CloseFriendInteraction {
+    FriendBrief friend = 1;
+    int32 field_3 = 3;
+    int64 timestamp = 4;
+}
+
+message GetCloseFriendsRequest {}
+message GetCloseFriendsReply {
+    repeated CloseFriend friends = 1;
+    int32 pending_apply_flag = 2;
+    int32 field_3 = 3;
+}
+
+message GetCloseFriendApplicationsRequest {}
+message GetCloseFriendApplicationsReply {
+    repeated CloseFriendApplication applications = 1;
+}
+message MarkCloseFriendApplicationsViewedRequest {
+    repeated int64 gids = 1 [packed = true];
+}
+message MarkCloseFriendApplicationsViewedReply {}
+
+message AcceptCloseFriendRequest { int64 gid = 1; }
+message AcceptCloseFriendReply { CloseFriend friend = 1; }
+
+message GetCloseFriendCandidatesRequest {}
+message GetCloseFriendCandidatesReply {} // 仅见空列表
+message MarkCloseFriendCandidatesViewedRequest {}
+message MarkCloseFriendCandidatesViewedReply {}
+
+message GetCloseFriendInteractionsRequest { int32 field_1 = 1; }
+message GetCloseFriendInteractionsReply {
+    repeated CloseFriendInteraction interactions = 1;
+    int32 field_4 = 4;
+}
+message MarkCloseFriendInteractionsViewedRequest { int32 field_1 = 1; }
+message MarkCloseFriendInteractionsViewedReply {}
+
+message ClaimCloseFriendRewardRequest {
+    int64 gid = 1;
+    int32 field_2 = 2; // H#365 显式发送 0
+    int32 field_3 = 3;
+}
+message ClaimCloseFriendRewardReply {}
+message SetCloseFriendRemarkRequest {
+    int64 gid = 1;
+    string remark = 2;
+}
+message SetCloseFriendRemarkReply {}
+
+message CloseFriendCandidateAvailableNotify { int32 field_1 = 1; }
+message CloseFriendApplicationReceivedNotify {
+    CloseFriendApplication application = 1;
+    int32 field_2 = 2;
+}
+message CloseFriendRelationChangeNotify {
+    int64 gid = 1;
+    int32 relation_type = 2;
+}
+message CloseFriendNewInteractionNotify {
+    int32 field_1 = 1;
+    int32 field_3 = 3;
+}

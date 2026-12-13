@@ -19,18 +19,21 @@ export interface TravelItemDto {
  * 内容里的 <b> / <color=#rrggbb> 已在服务端拆成 segments，前端不碰 v-html。
  */
 export interface TravelDiaryDto {
-  /** 1 = 已查看（界面盖「已查看」印章） */
-  state: number
+  /** 原始编号，独立于已读状态 */
+  diaryId: number
   createdAt: number
   segments: Array<{ text: string, color: string, bold: boolean }>
   /** 去标签纯文本：列表标题用（「我和【非仙】的比熊犬…」） */
   text: string
   city: string
   cityId: string
+  secondCity: string
+  secondCityId: string
   dogName: string
   dogId: string
   /** 本次旅行的全部奖励 */
   rewards: TravelItemDto[]
+  eventIds?: string[]
   /** 「2026年12月11日」 */
   dateText: string
   /** 「晴」 */
@@ -62,6 +65,7 @@ export interface TravelCardDto {
 export interface TravelCardHolderDto {
   uid: string
   count: number
+  owned?: boolean
 }
 
 export interface TravelTripDto {
@@ -204,6 +208,10 @@ export interface TravelCityDto {
   desc: string
   hidden: boolean
   discovered: boolean
+  visitCount: number
+  isNew: boolean
+  firstDiscoveredAt: number
+  eventCardIds?: string[]
   cards: TravelCardDto[]
   /** 地图图标名（img_petTrevelIcon_city0…），已解锁用彩色图 */
   image?: string
@@ -211,6 +219,8 @@ export interface TravelCityDto {
 }
 
 export interface TravelInviteDto {
+  sent?: boolean
+  inviteId?: string
   uid: string
   nickname: string
   avatar: string
@@ -226,6 +236,8 @@ export interface TravelInviteDto {
   durationSec: number
   durationMin: number
   inviteCode: string
+  inviteUuid?: string
+  tripSeq?: string
   invitedAt: number
   gifts: TravelItemDto[]
 }
@@ -233,7 +245,7 @@ export interface TravelInviteDto {
 export interface TravelCollectionRewardDto {
   target: number
   item: TravelItemDto
-  state: 'claimable' | 'locked'
+  state: 'reached_unknown' | 'claimable' | 'locked'
 }
 
 export interface TravelActivityDto {
@@ -266,7 +278,10 @@ export interface TravelActivityDto {
   /** 钱包余额：1001 金币 / 1004 钻石 / 1005 金豆豆 */
   wallet: { gold: number, diamond: number, goldBean: number }
   trip: TravelTripDto
-  /** 归家后「游历结算」待领：结算单有城市记录且无已领标记（TravelData.field 6） */
+  initialItems: TravelItemDto[]
+  initialItemsPending: boolean
+  redDots: { ids: string[], cities: string[], diaries: string[], invitation: boolean }
+  settlement: { groups: Array<{ category: number, items: TravelItemDto[] }>, locations: string[][] } | null
   settlePending: boolean
   /** 宠物游历等级 / 当前等级内经验 / 升到下一级所需经验 */
   level: number
@@ -299,9 +314,10 @@ export interface TravelActivityDto {
     sent: TravelInviteDto[]
     received: TravelInviteDto[]
     inviteCode: string
-    /** 本次已结伴的同游人数（TravelData.field 11.4），>0 时不能再邀请 */
+    tripUuid?: string
+    /** 仅统计身份明确的同行者 */
     companionCount: number
-    /** 正在同游的好友（ListSentInvites state=6 的行；接受方可能为空，只剩人数） */
+    /** 正在同游的好友，仅来自 TravelData.f11 的身份明确条目 */
     companions: Array<{ uid: string, nickname: string, avatar: string }>
     alreadyCompanion: boolean
     /** 出发后 60 分钟内可邀请 */
@@ -314,6 +330,9 @@ export interface TravelActivityDto {
 export interface TravelPassTierDto {
   id: number
   state: number
+  freeRewards: TravelItemDto[]
+  freeClaimed: boolean
+  /** 进阶奖励 */
   rewards: TravelItemDto[]
   conditions: Array<{ type: string, current: number, target: number, reached: boolean }>
 }
@@ -329,6 +348,7 @@ export interface TravelPassDto {
   unlocked: boolean
   costs: TravelItemDto[]
   progress: number
+  achievedTier?: number
   tiers: TravelPassTierDto[]
   claimable: number[]
 }
@@ -368,6 +388,7 @@ export const useTravelStore = defineStore('travel', () => {
   /** 好友持卡：按 cardId 缓存在前端，索要面板打开时查一次 */
   const cardHolders = ref<Record<string, TravelCardHolderDto[]>>({})
   let sequence = 0
+  let travelAccount = ''
   let passSequence = 0
 
   const LETTER_LOG_LIMIT = 30
@@ -405,23 +426,24 @@ export const useTravelStore = defineStore('travel', () => {
 
   async function load(accountId: string, force = false) {
     const id = String(accountId || '').trim()
-    if (!id)
-      return false
     if (!force && loadedAccountId.value === id && activity.value)
       return true
     const version = ++sequence
-    if (loadedAccountId.value && loadedAccountId.value !== id)
+    if (travelAccount !== id) {
+      travelAccount = id
       activity.value = null
-    if (loadedAccountId.value !== id) {
-      pass.value = null
+      loadedAccountId.value = ''
       letterLog.value = []
       cardHolders.value = {}
     }
-    loading.value = true
+    loading.value = !!id
     error.value = ''
+    if (!id)
+      return false
     try {
       const response = await api.get('/api/activity-center/travel', {
         headers: { 'x-account-id': id },
+        timeout: 90000,
         skipErrorToast: true,
       } as any)
       if (version !== sequence)
@@ -442,16 +464,21 @@ export const useTravelStore = defineStore('travel', () => {
     }
   }
 
+  let passAccountId = ''
   async function loadPass(accountId: string) {
     const id = String(accountId || '').trim()
+    const version = ++passSequence
+    if (passAccountId !== id)
+      pass.value = null
+    passAccountId = id
+    passLoading.value = !!id
+    passError.value = ''
     if (!id)
       return false
-    const version = ++passSequence
-    passLoading.value = true
-    passError.value = ''
     try {
       const response = await api.get('/api/activity-center/travel/pass', {
         headers: { 'x-account-id': id },
+        timeout: 45000,
         skipErrorToast: true,
       } as any)
       if (version !== passSequence)
@@ -474,9 +501,11 @@ export const useTravelStore = defineStore('travel', () => {
     if (pending.value[key])
       return null
     mark(key, true)
+    const account = travelAccount
     try {
       const result = await request()
-      await reload()
+      if (account === travelAccount)
+        await reload()
       return result
     }
     catch (mutationError) {
@@ -488,6 +517,24 @@ export const useTravelStore = defineStore('travel', () => {
     finally {
       mark(key, false)
     }
+  }
+
+  function clearReminders(id: string, section: string) {
+    const snapshot = activity.value
+    if (!snapshot?.active || loadedAccountId.value !== id || !id)
+      return
+    return mutate('reminders', async () => {
+      const response = await api.post('/api/activity-center/travel/reminders/view', { section }, {
+        headers: { 'x-account-id': id }, timeout: 30000, skipErrorToast: true,
+      } as any)
+      const dots = payload<TravelActivityDto['redDots']>(response)
+      if (snapshot === activity.value) {
+        snapshot.redDots = dots
+        for (const city of snapshot.cities)
+          city.isNew = dots.cities.includes(city.id)
+      }
+      return dots
+    }, async () => {})
   }
 
   function place(
@@ -508,9 +555,10 @@ export const useTravelStore = defineStore('travel', () => {
         headers: { 'x-account-id': id },
         skipErrorToast: true,
       } as any)
+      const result = payload<TravelTripDto>(response)
       const extra = input.foodCount && input.foodCount > 1 ? `（${input.foodCount} 份食物）` : ''
       toast.success(input.companionUid ? `已与好友结伴出发${extra}` : `已出发，宠物开始旅行${extra}`)
-      return payload<any>(response)
+      return result
     }, () => load(id, true))
   }
 
@@ -525,24 +573,34 @@ export const useTravelStore = defineStore('travel', () => {
       if (result.note)
         toast.success(result.note)
       else
-        toast.success(result.inviteCode ? `邀请已发出，邀请码 ${result.inviteCode.slice(0, 8)}…` : '邀请已发出')
+        toast.success('邀请已发出')
       return result
     }, () => load(id, true))
   }
 
   function claimPass(accountId: string) {
     const id = String(accountId || '')
+    if (!id || id !== passAccountId || passLoading.value || !pass.value?.active || !pass.value.claimable.length)
+      return Promise.resolve(null)
     return mutate('claimPass', async () => {
       const response = await api.post('/api/activity-center/travel/pass/claim', {}, {
         headers: { 'x-account-id': id },
+        timeout: 45000,
         skipErrorToast: true,
       } as any)
       const result = payload<{ claimed: number[], rewards: TravelItemDto[] }>(response)
-      toast.success(result.rewards.length ? `已领取 ${result.rewards.length} 份奖励` : '已领取')
+      if (id === passAccountId) {
+        const summary = result.rewards.map(item => `${item.name || `物品 #${item.id}`} ×${item.count}`)
+        const count = result.claimed.length ? ` ${result.claimed.length} 档` : ''
+        toast.success(`已领取${count}${summary.length ? `：${summary.slice(0, 3).join('、')}${summary.length > 3 ? ' 等' : ''}` : ''}`)
+      }
       return result
     }, async () => {
-      await load(id, true)
-      await loadPass(id)
+      if (id === passAccountId)
+        await loadPass(id)
+    }, () => {
+      if (id === passAccountId)
+        void loadPass(id)
     })
   }
 
@@ -579,8 +637,7 @@ export const useTravelStore = defineStore('travel', () => {
 
   /**
    * 领取游历结算（TravelService.ClaimSettle，空请求）。
-   * 归家后 status=1 时游戏弹「游历结算」，点领取才把基础 / 随机 / 事件 / 剩余道具奖励入账，
-   * 并给游历经验；回包是全量 TravelData，所以成功后整页刷新即可。
+   * 归家后以本次结算回执为准；快照和日记均是同一份奖励的展示。
    */
   function claimSettle(accountId: string) {
     const id = String(accountId || '')
@@ -589,14 +646,20 @@ export const useTravelStore = defineStore('travel', () => {
         headers: { 'x-account-id': id },
         skipErrorToast: true,
       } as any)
-      const result = payload<{ ok: boolean, trip: any, alreadyClaimed?: boolean }>(response)
+      const result = payload<{ ok: boolean, settlement?: TravelActivityDto['settlement'], alreadyClaimed?: boolean }>(response)
       // 服务端说这份结算已经领过时，别再提示「已领取奖励」，直接把状态刷掉即可
       if (result?.alreadyClaimed)
         toast.info('游历结算此前已领取，已刷新状态')
-      else
-        toast.success('已领取游历结算奖励')
+      else {
+        const loot = result.settlement?.groups.flatMap(group => group.items).map(item => `${item.name || item.id} ×${item.count}`)
+        toast.success(loot?.length ? `游历结算：${loot.join('、')}` : '已领取游历结算奖励')
+      }
       return result
-    }, () => load(id, true), (error) => {
+    }, async () => {
+      await load(id, true)
+      if (travelAccount === id && passAccountId === id && pass.value?.active)
+        await loadPass(id)
+    }, (error) => {
       // 服务端说「没有可领取的结算」时，重读状态把可能已过期的结算卡片收起来
       if (/1049013|没有可领取的结算/.test(failMessage(error)))
         void load(id, true)
@@ -662,6 +725,8 @@ export const useTravelStore = defineStore('travel', () => {
   /** 好友持卡数量（只读查询，不消耗索要次数） */
   function loadCardHolders(accountId: string, cardId: string) {
     const id = String(accountId || '')
+    if (!id || id !== travelAccount)
+      return Promise.resolve([])
     const key = String(cardId || '')
     if (!key)
       return Promise.resolve([])
@@ -671,7 +736,10 @@ export const useTravelStore = defineStore('travel', () => {
         headers: { 'x-account-id': id },
         skipErrorToast: true,
       } as any)
-      const rows = payload<TravelCardHolderDto[]>(response) || []
+      const data = payload<{ selfCount: number, holders: TravelCardHolderDto[] }>(response)
+      const rows = data?.holders || []
+      if (id !== travelAccount)
+        return []
       cardHolders.value = { ...cardHolders.value, [key]: rows }
       return rows
     }, async () => {})
@@ -717,8 +785,9 @@ export const useTravelStore = defineStore('travel', () => {
         headers: { 'x-account-id': id },
         skipErrorToast: true,
       } as any)
+      const result = payload<TravelTripDto>(response)
       toast.success('已领取初始道具')
-      return payload<any>(response)
+      return result
     }, () => load(id, true))
   }
 
@@ -740,6 +809,7 @@ export const useTravelStore = defineStore('travel', () => {
     claimableCount,
     load,
     loadPass,
+    clearReminders,
     place,
     sendInvite,
     claimPass,

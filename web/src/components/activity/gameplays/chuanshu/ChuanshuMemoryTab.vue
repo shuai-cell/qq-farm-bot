@@ -102,10 +102,11 @@ const cardChip = computed(() => props.activity?.cardChip ?? null)
 const quota = computed(() => props.activity?.cardQuota ?? null)
 const fragmentCount = computed(() => cardChip.value?.count ?? 0)
 const costRange = computed(() => {
-  const min = cardChip.value?.minCost ?? 0
-  const max = cardChip.value?.maxCost ?? 0
-  if (!min)
+  const costs = cards.value.filter(card => card.canExchange && card.cost > 0).map(card => card.cost)
+  if (!costs.length)
     return ''
+  const min = Math.min(...costs)
+  const max = Math.max(...costs)
   return min === max ? `${min} 个` : `${min}~${max} 个`
 })
 /** 当前弹层这张卡的好友持卡列表 */
@@ -134,7 +135,7 @@ function holderName(uid: string) {
 }
 
 function canUnlock(card: TravelCardDto) {
-  return !card.owned && card.cost > 0 && fragmentCount.value >= card.cost
+  return !card.owned && card.canExchange && card.cost > 0 && fragmentCount.value >= card.cost
 }
 function fragPercent(card: TravelCardDto) {
   if (!card.cost)
@@ -144,6 +145,8 @@ function fragPercent(card: TravelCardDto) {
 function unlockLabel(card: TravelCardDto) {
   if (card.owned)
     return '已收录'
+  if (!card.canExchange)
+    return '不可兑换'
   if (!card.cost)
     return '不可解锁'
   if (fragmentCount.value < card.cost)
@@ -206,7 +209,7 @@ function stars(count: number) {
                   <span>{{ diaryTime(diary.createdAt) }}</span>
                 </span>
               </span>
-              <span v-if="diary.state >= 1" class="diary__stamp">已查看</span>
+              <span v-if="diary.secondCity" class="diary__stamp">双地点</span>
             </button>
           </div>
           <div v-else class="diary-empty">
@@ -338,7 +341,7 @@ function stars(count: number) {
             </div>
             <div class="rewards__need">
               <b>{{ row.target }} 种</b>
-              <small>{{ row.state === 'claimable' ? '可领取' : '未达成' }}</small>
+              <small>{{ row.state === 'reached_unknown' ? '已达门槛（领取状态未知）' : row.state === 'claimable' ? '可领取' : '未达成' }}</small>
             </div>
           </li>
         </ul>
@@ -540,6 +543,7 @@ function stars(count: number) {
           </header>
           <div class="dview__meta">
             <span>{{ pickedDiary.city || '川蜀' }}</span>
+            <span v-if="pickedDiary.secondCity">{{ pickedDiary.secondCity }}</span>
             <span>{{ pickedDiary.dateText || diaryTime(pickedDiary.createdAt) }}</span>
             <span v-if="pickedDiary.weather">{{ pickedDiary.weather }}</span>
             <span v-if="pickedDiary.dogName">{{ pickedDiary.dogName }}</span>

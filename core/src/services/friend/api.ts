@@ -126,10 +126,13 @@ export async function delFriend(gid: number): Promise<any> {
     return types.DelFriendReply.decode(replyBody);
 }
 
-export async function enterFriendFarm(friendGid: number, priority: 'low' | 'normal' = 'normal'): Promise<any> {
+// 仅采用有 Enter / Farming 配对依据的入口，默认保留普通好友访问。
+export type FriendFarmReason = 1 | 2 | 5;
+
+export async function enterFriendFarm(friendGid: number, priority: 'low' | 'normal' = 'normal', reason: FriendFarmReason = 2): Promise<any> {
     const body: Uint8Array = types.VisitEnterRequest.encode(types.VisitEnterRequest.create({
         host_gid: toLong(friendGid),
-        reason: 2,  // ENTER_REASON_FRIEND
+        reason,
     })).finish();
     const { body: replyBody } = await sendMsgAsync('gamepb.visitpb.VisitService', 'Enter', body, { priority });
     const reply: any = types.VisitEnterReply.decode(replyBody);
@@ -175,7 +178,7 @@ export interface HelpFarmingOutcome {
     raw?: any;
 }
 
-export async function helpFarming(friendGid: number, landIds: number[], stopWhenExpLimit: boolean = false): Promise<HelpFarmingOutcome> {
+export async function helpFarming(friendGid: number, landIds: number[], stopWhenExpLimit: boolean = false, reason: FriendFarmReason = 2): Promise<HelpFarmingOutcome> {
     const targetIds: number[] = [...new Set<number>((landIds || []).map((id: any) => toNum(id)).filter((id: number) => id > 0))];
     if (targetIds.length === 0) {
         return { effect: 'noop', operationCount: 0, landCount: 0, landIds: [], operationLimits: [], dogSkillGiftCount: 0 };
@@ -186,7 +189,7 @@ export async function helpFarming(friendGid: number, landIds: number[], stopWhen
         land_ids: targetIds,
         host_gid: toLong(friendGid),
         field_3: 0,
-        field_4: 2,
+        field_4: reason,
     })).finish();
 
     try {
@@ -347,4 +350,3 @@ export async function putSocialItem(friendGid: number, landId: number, itemId: n
     const { body: replyBody } = await sendMsgAsync('gamepb.plantpb.PlantService', 'PutSocialItem', body);
     return types.PutSocialItemReply.decode(replyBody);
 }
-

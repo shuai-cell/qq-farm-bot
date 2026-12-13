@@ -820,5 +820,6 @@ message WeatherResearchOperateResult {
 }
 
 message ActiviesChangeNotify {
-    repeated ActivityContent activities = 1;
+    // 和 List 的活动组同构，含 children 与各子活动的 body。
+    repeated ActivityData activities = 1;
 }

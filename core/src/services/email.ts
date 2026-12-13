@@ -165,12 +165,71 @@ function resetEmailClaimStateForTest(): void {
     stateLoaded = false;
 }
 
-async function getEmailList(boxType: number = 1, options: { timeoutMs?: number } = {}): Promise<any> {
+async function getEmailList(boxType: number = 1, options: { timeoutMs?: number; sceneId?: number } = {}): Promise<any> {
     const body: Uint8Array = types.GetEmailListRequest.encode(types.GetEmailListRequest.create({
         box_type: normalizeBoxType(boxType),
+        scene_id: options.sceneId === 2 ? 2 : 1,
     })).finish();
-    const { body: replyBody } = await sendMsgAsync('gamepb.emailpb.EmailService', 'GetEmailList', body, options);
+    const { body: replyBody } = await sendMsgAsync('gamepb.emailpb.EmailService', 'GetEmailList', body, { timeoutMs: options.timeoutMs });
     return types.GetEmailListReply.decode(replyBody);
+}
+
+// 每个账号有独立的 Worker。手动操作和每日检查串行，手动领取不改变每日任务记录。
+let mailboxBusy = false;
+async function withMailbox<T>(boxType: number, sceneId: number, operation: () => Promise<T>): Promise<T> {
+    if (![1, 2].includes(boxType) || ![1, 2].includes(sceneId)) throw new Error('邮箱场景或箱型无效');
+    if (mailboxBusy || lastResult === 'running') throw new Error('邮箱正在处理其他请求，请稍后刷新');
+    mailboxBusy = true;
+    try {
+        return await operation();
+    } finally {
+        mailboxBusy = false;
+    }
+}
+
+function getMailbox(boxType: number, sceneId: number) {
+    return withMailbox(boxType, sceneId, async () => {
+        const reply = await getEmailList(boxType, { sceneId });
+        return reply.emails.map((mail: any) => ({
+            id: String(mail.id || ''), title: String(mail.title || ''), subtitle: String(mail.subtitle || ''),
+            sentAt: toNum(mail.sent_at), hasReward: mail.has_reward === true, claimed: mail.claimed === true,
+        }));
+    });
+}
+
+function validateEmailId(emailId: string): void {
+    if (typeof emailId !== 'string' || !emailId.trim() || emailId.length > 256) throw new Error('邮件编号无效');
+}
+
+function readMailbox(boxType: number, sceneId: number, emailId: string) {
+    return withMailbox(boxType, sceneId, async () => {
+        validateEmailId(emailId);
+        // 读信可能缩短保留期限，仅对用户明确选择且仍在当前箱的邮件发送一次。
+        const reply = await getEmailList(boxType, { sceneId });
+        if (!reply.emails.some((mail: any) => mail.id === emailId)) throw new Error('邮件不存在，请刷新邮箱');
+        const body = types.ReadEmailRequest.encode(types.ReadEmailRequest.create({
+            box_type: boxType, email_id: emailId, scene_id: sceneId,
+        })).finish();
+        const { body: replyBody } = await sendMsgAsync('gamepb.emailpb.EmailService', 'ReadEmail', body);
+        const { detail } = types.ReadEmailReply.decode(replyBody);
+        if (detail?.id !== emailId) throw new Error('邮件详情缺失或编号不符，请刷新邮箱');
+        return {
+            id: detail.id, mailType: toNum(detail.mail_type), title: detail.title, content: detail.content,
+            sentAt: toNum(detail.sent_at), expireAt: toNum(detail.expire_at), read: detail.read === true,
+            templateKey: detail.template_key,
+        };
+    });
+}
+
+function claimMailbox(boxType: number, sceneId: number, emailId: string) {
+    return withMailbox(boxType, sceneId, async () => {
+        validateEmailId(emailId);
+        // ClaimEmail 仅有箱型与邮件 ID。按选定场景重新核对目标，避免用旧列表提交。
+        const reply = await getEmailList(boxType, { sceneId });
+        if (!collectClaimableEmails(reply).some(mail => mail.id === emailId)) throw new Error('此邮件没有可领取的附件，请刷新邮箱');
+        const result = await claimEmail(boxType, emailId);
+        return { summary: getRewardSummary(result.items) };
+    });
 }
 
 async function claimEmail(boxType: number = 1, emailId: string = ''): Promise<any> {
@@ -220,7 +279,7 @@ function getRewardSummary(items: any[]): string {
 
 async function checkAndClaimEmails(force: boolean = false): Promise<{ claimed: number; rewardItems: number; skipped?: string; error?: string }> {
     if (isDoneToday()) return { claimed: 0, rewardItems: 0, skipped: 'done' };
-    if (lastResult === 'running') return { claimed: 0, rewardItems: 0, skipped: 'running' };
+    if (mailboxBusy || lastResult === 'running') return { claimed: 0, rewardItems: 0, skipped: 'running' };
     if (!force && !isEmailClaimTimeReached(claimHour)) return { claimed: 0, rewardItems: 0, skipped: 'waiting' };
 
     // 先记录执行中，避免并发检查；只有取得最终结果后才结束当天检查。
@@ -340,6 +399,9 @@ async function batchDeleteEmail(boxType: number = 1, emailIds: string[] = []): P
 
 module.exports = {
     getEmailList,
+    getMailbox,
+    readMailbox,
+    claimMailbox,
     claimEmail,
     batchClaimEmail,
     batchDeleteEmail,

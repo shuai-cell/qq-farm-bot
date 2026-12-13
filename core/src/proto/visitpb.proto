@@ -18,6 +18,7 @@ enum EnterReason {
     ENTER_REASON_BUBBLE = 1;
     ENTER_REASON_FRIEND = 2;
     ENTER_REASON_INTERACT = 3;
+    ENTER_REASON_5 = 5; // 登录后直达好友农场样本，业务名待核实
 }
 
 // ============ 进入好友农场 ============

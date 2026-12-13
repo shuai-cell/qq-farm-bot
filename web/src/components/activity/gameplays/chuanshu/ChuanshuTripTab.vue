@@ -58,12 +58,12 @@ const toys = computed(() => props.activity?.toys ?? [])
 const dogs = computed(() => props.activity?.dogs ?? [])
 const trip = computed(() => props.activity?.trip ?? null)
 /**
- * 是否真的在旅行：只看 dog_states 的 state=2（服务层映射为 busy）。
+ * 狗状态 1 为刚出发，2 为旅行中，均由服务层映射为 busy。
  * status 是行程序号（第 1 次=1、第 2 次=2，领完结算=0），不是状态枚举：
  * 归家待结算时 status 仍是上一次的序号，混进 running 会让领取按钮永远出不来。
  */
 const running = computed(() => dogs.value.some(dog => dog.busy))
-/** 归家后弹出的「游历结算」待领：结算单 cities 非空且无已领标记（服务端算好下发） */
+/** 归家后依据结算明细显示待领，与地图、日记红点无关。 */
 const settlePending = computed(() => !running.value && props.activity?.settlePending === true)
 /** 本次出行的宠物犬（用它的头像替代文字占位） */
 const runningDog = computed(() => dogs.value.find(dog => dog.busy) || dogs.value.find(dog => dog.id === String(trip.value?.dogId || '')) || null)
@@ -72,10 +72,7 @@ const restingDog = computed(() => dogs.value.find(dog => isResting(dog) && !dog.
 /** 出行中的狗名：优先用配置名（牧羊犬），回退到后端 dogName，最后才是占位 */
 const runningDogName = computed(() => runningDog.value?.name || trip.value?.dogName || '宠物')
 /** 顶部标题与副标题：直接说清「哪只狗在旅行/在家」，不再出现 90002 这种编号 */
-/**
- * 同行好友：服务端只给人数（TravelData 11.4），名单来自 ListSentInvites 的 state=6 行。
- * 接受邀请的一方常常没有 sent 行，这时只显示「同行中 N 人」。
- */
+/** 同行名单排除了没有身份的占位记录。 */
 const mates = computed(() => props.activity?.invites?.companions ?? [])
 const companionCount = computed(() => props.activity?.invites?.companionCount ?? 0)
 /** 结伴出发：人数 > 0 就算，名单缺失也不影响判断 */
@@ -153,7 +150,7 @@ const heroTitle = computed(() => {
 /** 顶部副标题：旅行给归家倒计时，休息给恢复倒计时，和游戏内状态一一对应 */
 const heroSubtitle = computed(() => {
   if (running.value)
-    return `还需 ${durationText(remaining.value)} 归来，归家后带回明信片`
+    return trip.value?.endTime ? `预计 ${durationText(remaining.value)} 后归家` : '正在确认归家时间'
   if (settlePending.value)
     return '游历结算待领取，领完奖励才能再次出发'
   if (restingDog.value)
@@ -203,8 +200,6 @@ function dogBlocked(dog?: TravelDogDto | null): { value: boolean, reason: string
     return { value: true, reason: '' }
   if (!dog.unlocked)
     return { value: true, reason: '未获得' }
-  if (dog.guarding)
-    return { value: true, reason: '守护中' }
   if (dog.busy)
     return { value: true, reason: '旅行中' }
   // 旅行回来要休息，休息中不能出游（服务端同样拒绝），界面给倒计时
@@ -291,6 +286,7 @@ function canGuard(dog: TravelDogDto): boolean {
 const level = computed(() => props.activity?.level || 1)
 const exp = computed(() => props.activity?.exp || 0)
 const nextLevelExp = computed(() => props.activity?.nextLevelExp || 0)
+const isMaxLevel = computed(() => !nextLevelExp.value)
 const expPercent = computed(() => {
   if (!nextLevelExp.value)
     return 0
@@ -427,7 +423,7 @@ function countClock(total: number) {
 /** 顶部倒计时：旅行中显示归家倒计时，休息中显示恢复倒计时 */
 const heroClock = computed(() => {
   if (running.value)
-    return countClock(remaining.value)
+    return trip.value?.endTime ? countClock(remaining.value) : ''
   if (restingDog.value)
     return countClock(restLeft(restingDog.value))
   return ''
@@ -533,12 +529,21 @@ function placePayload() {
   }
 }
 
+const canDepart = computed(() => {
+  const food = foods.value.find(row => row.id === foodId.value)
+  const toy = toys.value.find(row => row.id === toyId.value)
+  return props.activity?.active && props.activity.guardAvailable !== false && !running.value && !settlePending.value
+    && !busy.value.place && !busy.value.withdrawDog && !busy.value.initial
+    && food?.unlocked && food.owned >= foodCount.value && (!toyId.value || Number(toy?.count) > 0)
+    && !dogBlocked(dogs.value.find(row => row.id === dogId.value)).value
+})
+
 function submitPlace() {
   // 玩具是可选行囊位：没库存时允许不带玩具出发（与自动化的选法一致）
-  if (!foodId.value || !dogId.value || running.value || settlePending.value)
+  if (!canDepart.value)
     return
-  // 守护与旅行互斥：有狗在看家时必须先收回，否则服务端会直接拒绝
-  if (guardDog.value) {
+  // 仅在选择了看家犬时询问收回，保留其他犬的守护岗位。
+  if (guardDog.value?.id === dogId.value) {
     recallAsk.value = true
     return
   }
@@ -547,7 +552,8 @@ function submitPlace() {
 
 function confirmRecall() {
   recallAsk.value = false
-  emit('recall-place', placePayload())
+  if (canDepart.value && guardDog.value?.id === dogId.value)
+    emit('recall-place', placePayload())
 }
 
 function cancelRecall() {
@@ -595,8 +601,11 @@ function submitInvite() {
           {{ busy.claimSettle ? '领取中…' : '领取游历结算' }}
         </button>
         <span v-else-if="heroClock" class="hero__clock">{{ heroClock }}</span>
-        <button v-else type="button" class="hero__ghost" :disabled="busy.initial" @click="emit('initial')">
-          {{ busy.initial ? '领取中…' : '领初始道具' }}
+      </div>
+      <div v-if="activity?.initialItemsPending" class="settle__items">
+        <em v-for="item in activity.initialItems" :key="item.id">{{ item.name || item.id }} ×{{ item.count }}</em>
+        <button type="button" class="hero__ghost" :disabled="busy.initial || !activity.active" @click="emit('initial')">
+          {{ busy.initial ? '领取中…' : '领取初始行囊' }}
         </button>
       </div>
 
@@ -632,7 +641,8 @@ function submitInvite() {
           <i :style="{ width: `${expPercent}%` }" />
         </div>
         <span class="levelbar__exp">
-          {{ exp }}<template v-if="nextLevelExp"> / {{ nextLevelExp }}</template> 经验
+          <template v-if="!isMaxLevel">{{ exp }} / {{ nextLevelExp }} 经验</template>
+          <template v-else>满级</template>
         </span>
         <span v-if="activity?.levelSkills?.length" class="levelbar__skills">
           <em v-for="skill in activity.levelSkills" :key="skill.id">{{ skill.name }}</em>
@@ -662,17 +672,18 @@ function submitInvite() {
       </dl>
     </section>
 
-    <!-- 游历结算：归家后 status=1，游戏里弹「游历结算」点领取才入账（ClaimSettle） -->
+    <!-- 归家后由 ClaimSettle 结算，日记仅作展示。 -->
     <section v-if="section !== 'coop' && settlePending" class="settle">
       <span class="settle__badge" aria-hidden="true">结</span>
       <div class="settle__body">
         <div class="settle__head">
           <b>游历结算待领取</b>
-          <span>{{ runningDogName }} 已归家，领取后即可再次出发</span>
+          <span>{{ runningDogName }} 已归家</span>
         </div>
         <div class="settle__items">
-          <em v-for="label in ['基础奖励', '随机奖励', '事件奖励', '剩余道具']" :key="label">{{ label }}</em>
-          <span>游历经验</span>
+          <template v-for="(group, index) in activity?.settlement?.groups" :key="index">
+            <em v-for="(item, i) in group.items" :key="i">{{ item.name || item.id }} ×{{ item.count }}</em>
+          </template>
         </div>
       </div>
       <button
@@ -939,7 +950,7 @@ function submitInvite() {
         <button
           type="button"
           class="picker__go"
-          :disabled="running || settlePending || busy.place || !foodId || !dogId"
+          :disabled="!canDepart"
           @click="submitPlace"
         >
           {{ running ? `${runningDogName}旅途中，等待归家` : settlePending ? '先领取游历结算' : busy.place ? '出发中…' : '出发旅行' }}
@@ -965,7 +976,7 @@ function submitInvite() {
             <h4>收到的邀请 <em>{{ received.length }}</em></h4>
           </div>
           <ul v-if="received.length" class="people">
-            <li v-for="row in received" :key="row.uid" class="person person--linked">
+            <li v-for="row in received" :key="`${row.uid}:${row.inviteId}`" class="person person--linked">
               <img
                 v-if="row.avatar && !failedAvatars.has(String(row.uid))"
                 class="person__avatar"
@@ -977,18 +988,17 @@ function submitInvite() {
               <div class="person__meta">
                 <b>{{ row.nickname || row.uid }}</b>
                 <small>
-                  总时长 {{ ((row.durationSec || 0) / 3600).toFixed(1) }} 时
-                  <template v-if="row.durationMin"> · 约 {{ Math.round(row.durationMin / 60) }} 小时</template>
+                  已出发 {{ durationText(row.elapsedSec + tickSinceLoad) }} · 剩余 {{ durationText(Math.max(0, row.remainingSec - tickSinceLoad)) }}
                 </small>
               </div>
               <div class="person__actions">
                 <button
                   type="button"
                   class="mini mini--primary"
-                  :disabled="busy.accept || running"
+                  :disabled="!activity?.active || busy.place || running || settlePending || row.state !== 1 || !row.inviteCode || row.inviteId === '0' || row.remainingSec <= tickSinceLoad"
                   @click="emit('join', { uid: String(row.uid), inviteCode: row.inviteCode, nickname: row.nickname || String(row.uid) })"
                 >
-                  {{ running ? '行程中' : '出发时同行' }}
+                  {{ row.state === 2 ? '已接受' : row.remainingSec <= tickSinceLoad ? '已结束' : row.state !== 1 ? '暂不可用' : running ? '行程中' : '出发时同行' }}
                 </button>
               </div>
             </li>
@@ -1075,8 +1085,9 @@ function submitInvite() {
                     </template>
                   </small>
                 </div>
+                <span v-if="row.sent && row.state === FRIEND_STATE.INVITABLE" class="person__state">已邀请</span>
                 <button
-                  v-if="row.state === FRIEND_STATE.INVITABLE"
+                  v-else-if="row.state === FRIEND_STATE.INVITABLE"
                   type="button"
                   class="mini mini--primary mini--invite"
                   :disabled="inviteBlocked()"
@@ -1182,7 +1193,7 @@ function submitInvite() {
       <div v-if="recallAsk" class="ask" @click.self="cancelRecall">
         <div class="ask__card" role="dialog" aria-modal="true" aria-label="收回看家的狗狗">
           <h3>提示</h3>
-          <p>是否收回当前看家的狗狗？</p>
+          <p>收回正在看家的{{ guardDog?.name }}并出发旅行？</p>
           <div class="ask__foot">
             <button type="button" class="ask__cancel" @click="cancelRecall">
               取消

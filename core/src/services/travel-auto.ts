@@ -194,7 +194,7 @@ async function sendWindowInvite(automation: any, state: any, deps: any): Promise
     const companionUids = new Set((Array.isArray(invites.companions) ? invites.companions : []).map((row: any) => String(row?.uid || '')));
     const candidate = targets.find(uid => {
         const row: any = rows.get(uid);
-        return row && number(row.state) === 1 && !companionUids.has(uid) && !autoInviteAttempts.has(`${tripKey}:${uid}`);
+        return row && !row.sent && number(row.state) === 1 && !companionUids.has(uid) && !autoInviteAttempts.has(`${tripKey}:${uid}`);
     });
     if (!candidate) {
         skip('invite-no-eligible-target', '邀请窗口内暂无已选且状态可邀请的好友；下轮会重新检查');
@@ -224,8 +224,8 @@ function findJoinInvite(automation: any, state: any, nowSec: number, food: any):
     if (invites?.receivedAvailable !== true || invites.sentAvailable !== true) return null;
     const maxMinutes = Math.min(60, Math.max(1, number(automation.travel_auto_join_max_minutes) || 30));
     for (const uid of selectedInviteUids(automation)) {
-        const invitation = invites.received?.find((row: any) => row.uid === uid && row.state === 1 && String(row.inviteCode || '').trim());
-        if (!invitation) continue;
+        const invitation = invites.received?.find((row: any) => row.uid === uid && row.state === 1 && String(row.inviteUuid || row.inviteCode || '').trim());
+        if (!invitation || invitation.remainingSec === 0) continue;
         const trip = invites.sent?.find((row: any) => row.uid === uid && row.state === 3);
         const begin = number(trip?.beginTime);
         const end = number(trip?.endTime);
@@ -476,7 +476,7 @@ async function startTrip(automation: any, deps: any, initialState: any, ctx: any
     const confirmedInvite = () => {
         if (!join) return true;
         const current = invite();
-        return current?.uid === join.uid && current?.inviteCode === join.inviteCode;
+        return current?.uid === join.uid && String(current?.inviteUuid || current?.inviteCode || '') === String(join.inviteUuid || join.inviteCode || '');
     };
     async function reread() {
         await pause(STEP_SPACER_MS);
@@ -531,7 +531,7 @@ async function startTrip(automation: any, deps: any, initialState: any, ctx: any
     const toy = automation.travel_auto_take_toy === false ? null : pickTravelToy(state);
     const trip = await run(join ? '加入同游行程' : '自动出发', join ? 'join-trip' : 'place-item', () => deps.placeTravelItem({
         foodId: food.id, foodCount: 1, toyId: toy?.id || '', toyCount: toy ? 1 : 0, dogId: dog.id,
-        ...(join ? { companionUid: join.uid, inviteCode: join.inviteCode } : {}),
+        ...(join ? { companionUid: join.uid, inviteUuid: join.inviteUuid || join.inviteCode } : {}),
     }));
     if (!trip) return;
     summary.trip++;

@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ChuanshuPassTab } from '@/components/activity/gameplays/chuanshu'
 import { useAccountStore } from '@/stores/account'
 import { useTravelStore } from '@/stores/travel'
+import { isTravelActivityActive } from '@/utils/travel-activity-window'
 
 /** 川蜀纪行活动页只保留战令；宠物旅行是长期玩法，放在「个人 → 宠物旅行」。 */
 const emit = defineEmits<{ back: [], 'open-travel': [] }>()
@@ -14,6 +15,10 @@ const { currentAccountId } = storeToRefs(accountStore)
 const { pass, passLoading, passError, pending } = storeToRefs(travelStore)
 
 const now = ref(Math.floor(Date.now() / 1000))
+const active = computed(() => pass.value?.active === true && now.value <= pass.value.endTime && isTravelActivityActive(now.value))
+const endDate = computed(() => pass.value?.endTime
+  ? new Date(pass.value.endTime * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false })
+  : '')
 
 function accountId() {
   return String(currentAccountId.value || '')
@@ -23,9 +28,13 @@ const remainingText = computed(() => {
   const end = pass.value?.endTime ?? 0
   if (!end)
     return ''
-  const left = end - now.value
+  if (now.value < (pass.value?.startTime ?? 0))
+    return '尚未开始'
+  const left = end + 1 - now.value
   if (left <= 0)
     return '活动已结束'
+  if (left < 3600)
+    return `剩余 ${Math.ceil(left / 60)} 分钟`
   const days = Math.floor(left / 86400)
   const hours = Math.floor((left % 86400) / 3600)
   return days > 0 ? `剩余 ${days} 天 ${hours} 小时` : `剩余 ${hours} 小时`
@@ -35,24 +44,27 @@ const pendingMap = computed<Record<string, boolean>>(() => pending.value ?? {})
 
 async function refresh() {
   const id = accountId()
-  if (!id || passLoading.value)
+  if (!id || passLoading.value || pendingMap.value.claimPass || !isTravelActivityActive(now.value))
     return
   await travelStore.loadPass(id)
 }
 
 let timer: ReturnType<typeof setInterval> | undefined
 function onVisibilityChange() {
-  if (document.visibilityState === 'visible' && pass.value?.active)
+  now.value = Math.floor(Date.now() / 1000)
+  if (document.visibilityState === 'visible' && active.value)
     void refresh()
 }
 
 onMounted(() => {
-  void refresh()
+  let nextRefresh = now.value + 45
   timer = setInterval(() => {
     now.value = Math.floor(Date.now() / 1000)
-    if (document.visibilityState === 'visible' && pass.value?.active && !passLoading.value)
+    if (now.value >= nextRefresh && document.visibilityState === 'visible' && active.value) {
+      nextRefresh = now.value + 45
       void refresh()
-  }, 45_000)
+    }
+  }, 1000)
   document.addEventListener('visibilitychange', onVisibilityChange)
 })
 
@@ -62,10 +74,12 @@ onUnmounted(() => {
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 
-watch(currentAccountId, () => void refresh())
+watch(currentAccountId, () => {
+  void travelStore.loadPass(isTravelActivityActive(now.value) ? accountId() : '')
+}, { immediate: true })
 
 function claimPass() {
-  if (pass.value?.active === false)
+  if (!active.value || passLoading.value || passError.value)
     return
   travelStore.claimPass(accountId())
 }
@@ -79,11 +93,11 @@ function claimPass() {
         </button>
         <div class="chuanshu__title">
           <h1>川蜀纪行</h1>
-          <p>{{ remainingText || '川蜀纪行战令进行中' }}<template v-if="pass?.active === false"> · 暂未开放</template></p>
+          <p v-if="endDate">{{ remainingText }} · 截至 {{ endDate }}（北京时间）</p>
         </div>
         <div class="chuanshu__actions">
           <button type="button" class="chuanshu__travel" @click="emit('open-travel')">宠物旅行 ↗</button>
-          <button type="button" class="chuanshu__refresh" :disabled="passLoading || !currentAccountId" @click="refresh">
+          <button type="button" class="chuanshu__refresh" :disabled="passLoading || pendingMap.claimPass || !currentAccountId || !isTravelActivityActive(now)" @click="refresh">
             {{ passLoading ? '刷新中…' : '刷新' }}
           </button>
         </div>
@@ -92,6 +106,7 @@ function claimPass() {
       <div v-if="!currentAccountId" class="chuanshu__state">
         请先选择账号
       </div>
+      <div v-else-if="!isTravelActivityActive(now)" class="chuanshu__state">当前不在川蜀纪行活动期内</div>
       <div v-else-if="passLoading && !pass" class="chuanshu__state">
         正在读取川蜀纪行…
       </div>
@@ -103,12 +118,14 @@ function claimPass() {
       </div>
 
       <main v-else class="chuanshu__body">
+        <p v-if="passError" role="alert" class="chuanshu__state--error">刷新失败，当前为上次数据：{{ passError }}</p>
         <ul v-if="pass?.warnings?.length" class="chuanshu__warnings" aria-live="polite">
           <li v-for="(warning, index) in pass.warnings" :key="`${index}-${warning}`">{{ warning }}</li>
         </ul>
         <ChuanshuPassTab
           :pass="pass"
-          :pending="pendingMap.claimPass || pass?.active === false"
+          :pending="pendingMap.claimPass"
+          :disabled="!active || passLoading || !!passError"
           @claim="claimPass"
         />
       </main>

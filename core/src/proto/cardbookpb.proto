@@ -3,17 +3,16 @@ syntax = "proto3";
 package gamepb.cardbookpb;
 
 // 明信片卡册（CardBookService）协议。
-//
-// 项目内没有官方 .proto，字段号来自 2026-12-11 的两份 WebSocket 抓包
-// （明信片-索要和解锁1.har / 明信片索要和解锁2.har）。只定义实测到的字段，
-// 未抓到的回包保持空消息——protobufjs 会忽略未知字段，不会因为少定义而报错。
+// 字段基于 2026-12-11 与 2026-12-13 离线抓包校验；未知字段保留 field_N。
 //
 // 实测（bodyLen 为解密后长度）：
 //   GetCardBookRedDot     空 -> 空                          0B
 //   GetCardBook           {1:1, 2:0} -> 空                  4B（卡册为空时回包就是空）
 //   GetCardInbox          空 -> 空                          0B
 //   GetDailyQuota         空 -> {1:3, 2:1}                  4B
-//   GetFriendCardCounts   {1:1700002} -> {2:[{1:uid,3:1}]}  4B / 40B（4 个好友各 1 张）
+//   GetFriendCardCounts   {1:1700002} -> {1:self_count,2:[{1:uid,2:count,3:1,4:owned}]}
+//   ClearNewCards         {1: packed card_ids} -> {1: packed card_ids}
+//   GiftCard              {1:uuid,2:target_uid,3:card_id} -> {1:updated_card,2:give_left}
 //   UnlockCardByFragment  {1:1700002} -> 空 + err 1000019   4B
 //                         1000019 = "卡牌碎片·川蜀不足"
 
@@ -33,10 +32,11 @@ message GetCardBookReply {
 message CardBookCard {
     int64 card_id = 1;   // 1700001 = 茶馆
     int64 count = 2;     // 持有张数，实测 1
+    int64 is_new = 3;    // 1=新卡未读；ClearNewCards 后缺省
     int64 field_4 = 4;   // 1796984502，疑似获得时间戳
     int64 field_5 = 5;   // 1
-    int64 field_6 = 6;   // 90003，疑似关联狗 id
-    int64 field_8 = 8;   // 90031，疑似关联狗 id
+    int64 own_dog_id = 6;        // 己方本次出游宠物犬 ID
+    int64 companion_dog_id = 8;  // 同游好友宠物犬 ID；单人卡缺省
 }
 
 // 每日赠送 / 索要次数。抓包 {1:3, 2:1} 与界面「今日还可赠送 3 · 索要 1」一致。
@@ -53,12 +53,41 @@ message GetFriendCardCountsRequest {
 }
 
 message GetFriendCardCountsReply {
+    int64 self_count = 1; // 己方当前持有该卡数量
     repeated FriendCardCount counts = 2;
 }
 
 message FriendCardCount {
     int64 uid = 1;
-    int64 count = 3;   // 该好友持有的张数
+    int64 count = 2;   // 好友实际持卡数量；0 时缺省
+    int64 field_3 = 3; // 实测恒为 1，不代表持卡数量
+    int64 owned = 4;   // 1=好友已拥有该卡
+}
+
+message ClearNewCardsRequest {
+    repeated int64 card_ids = 1 [packed = true];
+}
+
+message ClearNewCardsReply {
+    repeated int64 card_ids = 1 [packed = true];
+}
+
+message CardBookChangedNotify {
+    repeated CardBookCard cards = 1;
+}
+
+// 实测为空消息；随 ClearNewCards 清除后推送。
+message CardBookRedDotNotify {}
+
+message GiftCardRequest {
+    string uuid = 1;       // 每次请求使用独立的 36 字符 UUID
+    int64 target_uid = 2;
+    int64 card_id = 3;
+}
+
+message GiftCardReply {
+    CardBookCard updated_card = 1;
+    int64 give_left = 2;   // 操作后的每日剩余赠送次数
 }
 
 // 用卡牌碎片解锁明信片：消耗数量见配置 Card.unlock_fragment_cost（10 / 20 不等）。

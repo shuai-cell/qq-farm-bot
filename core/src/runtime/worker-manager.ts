@@ -10,6 +10,9 @@ const DEFAULT_API_CALL_TIMEOUT_MS = 10000;
 // 好友现场天气需要逐个 Enter/Leave，单批最多 5 位好友；
 // 好友列表只读缓存或拉一次名单，给的余量少一些。
 const API_CALL_TIMEOUTS_MS: Record<string, number> = {
+    getMailbox: 30000,
+    readMailbox: 45000,
+    claimMailbox: 45000,
     // Includes the pre-submit baseline, gateway reply, new-mail wait and mailbox fallback.
     redeemGiftCode: 45000,
     getPetDiary: 90000,
@@ -18,10 +21,14 @@ const API_CALL_TIMEOUTS_MS: Record<string, number> = {
     getPetDiaryFriend: 30000,
     getTravelActivity: 90000,
     getTravelMap: 30000,
+    markTravelRedDots: 30000,
     getTravelDiaries: 45000,
     getTravelPass: 45000,
     getTravelCardHolders: 30000,
+    clearTravelNewCards: 30000,
+    giftTravelCard: 45000,
     claimTravelPass: 45000,
+    markTravelPassViewed: 45000,
     placeTravelItem: 45000,
     sendTravelInvite: 30000,
     claimTravelInitialItem: 45000,

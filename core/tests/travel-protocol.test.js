@@ -8,11 +8,13 @@ const { createTravelService } = require('../dist/services/activity-center/travel
 
 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/travel-capture.json'), 'utf8'));
 const hex = (value) => Buffer.from(String(value || ''), 'hex');
+const pack = (type, value) => Buffer.from(type.encode(type.fromObject(value)).finish()).toString('hex');
 
 const TYPE_NAMES = [
     'TravelData',
     'GetTravelInfoReply',
     'GetTravelRedDotReply',
+    'GetTravelRedDotRequest', 'MarkRedDotRequest', 'MarkRedDotReply',
     'ClaimInitialItemReply',
     'GetMapRequest',
     'GetMapReply',
@@ -28,6 +30,7 @@ const TYPE_NAMES = [
     'ClaimLetterReply',
     'ClaimSettleRequest',
     'ClaimSettleReply',
+    'GrowthFundOperateRequest', 'GrowthFundOperateExtension', 'GrowthFundOperateCursor',
 ];
 
 async function loadTypes() {
@@ -36,9 +39,14 @@ async function loadTypes() {
         path.join(__dirname, '../src/proto/corepb.proto'),
         path.join(__dirname, '../src/proto/travelpb.proto'),
         path.join(__dirname, '../src/proto/dogpb.proto'),
+        path.join(__dirname, '../src/proto/cardbookpb.proto'),
     ], { keepCase: true });
     const types = {};
     for (const name of TYPE_NAMES) types[`Travel${name}`] = root.lookupType(`gamepb.travelpb.${name}`);
+    for (const name of [
+        'GetFriendCardCountsRequest', 'GetFriendCardCountsReply', 'ClearNewCardsRequest', 'ClearNewCardsReply',
+        'GiftCardRequest', 'GiftCardReply', 'CardBookChangedNotify', 'CardBookRedDotNotify',
+    ]) types[`CardBook${name}`] = root.lookupType(`gamepb.cardbookpb.${name}`);
     // 收回守护宠物用的是 DogService 的类型，key 不加 Travel 前缀
     for (const name of [
         'GetDogInfoRequest', 'GetDogInfoReply',
@@ -64,7 +72,7 @@ function buildHarness(types, replies, errors = {}, now = 1796960000) {
             const failure = errors[method];
             if (failure) return { body: Buffer.alloc(0), meta: { error_code: failure.code, error_message: failure.message || '' } };
             const replySource = replies[method];
-            if (!replySource) throw new Error(`fixture 缺少 ${method} 回包`);
+            if (replySource == null) throw new Error(`fixture 缺少 ${method} 回包`);
             const body_ = typeof replySource === 'function' ? replySource(sent) : replySource;
             return { body: hex(body_), meta: { error_code: 0 } };
         },
@@ -125,7 +133,7 @@ test('出发后的 TravelInfo 带 status=1、行程时间与邀请码', async ()
     assert.equal(String(travelingDog && travelingDog.dog_id), '90031');
     assert.equal(Number(data.trip.begin_time), 1796959048);
     assert.equal(Number(data.trip.end_time), 1796972728);
-    assert.equal(data.invite_code, 'cc29ddc1-1aa5-4d6e-976c-7222cd9c790d');
+    assert.equal(data.trip_uuid, 'cc29ddc1-1aa5-4d6e-976c-7222cd9c790d');
 });
 
 test('ListSentInvites 解出已完成邀请的好友', async () => {
@@ -144,12 +152,12 @@ test('SendInvite 的 uid 使用 bytes-varint，且后端复核邀请窗口与明
     const invitable = Buffer.from(ListReply.encode(ListReply.fromObject({
         invites: [{ friend: { uid: '1006806548', nickname: '风筝有风' }, state: 1 }], total: 1,
     })).finish()).toString('hex');
-    const info = travelInfoHex(types, { settle: 'none', status: 2, beginTime: now - 120, endTime: now + 3600 });
+    const info = travelInfoHex(types, { settle: 'none', status: 1, beginTime: now - 120, endTime: now + 3600 });
     const { service, sent } = buildHarness(types, { ...replies, GetTravelInfo: info, ListSentInvites: invitable });
     const result = await service.sendTravelInvite(undefined, '1006806548');
-    assert.equal(result.status, 1);
+    assert.equal(result.tripSeq, 1);
     assert.equal(result.expireMinutes, 30);
-    assert.equal(result.inviteCode, 'cc29ddc1-1aa5-4d6e-976c-7222cd9c790d');
+    assert.equal(result.tripUuid, 'cc29ddc1-1aa5-4d6e-976c-7222cd9c790d');
 
     const call = sent.find(entry => entry.method === 'SendInvite');
     assert.ok(call, '应发出 SendInvite 请求');
@@ -172,7 +180,7 @@ test('PlaceItem 用配置 id 出发并回传行程', async () => {
     assert.equal(trip.dogId, '90031');
     // PlaceItem 回包的 3/4 都是出发时刻，结束时间要等下一条 GetTravelInfo
     assert.equal(trip.beginTime, 1796959048);
-    assert.equal(trip.endTime, 1796959048);
+    assert.equal(trip.endTime, 0, '出发回执的 field_4 不是归家时刻');
     assert.equal(trip.travelMinutes, 0);
     assert.equal(trip.remaining.length, 2, '回包带扣减后的剩余库存');
 });
@@ -225,7 +233,7 @@ test('旅行中的 GetTravelInfo 给出完整时间窗', async () => {
     assert.equal(activity.trip.travelMinutes, 228);
     // 服务端时间 1796960000 落在行程内，剩余约 3.8 小时
     assert.equal(activity.trip.remainingSec, 12728);
-    assert.equal(activity.trip.inviteCode, 'cc29ddc1-1aa5-4d6e-976c-7222cd9c790d');
+    assert.equal(activity.trip.tripUuid, 'cc29ddc1-1aa5-4d6e-976c-7222cd9c790d');
 });
 
 test('活动 DTO 汇总配置表：11 城、10 食物、5 玩具、40 张明信片', async () => {
@@ -282,7 +290,7 @@ const coop = fixture.coop;
 
 test('同游出发：PlaceItem 带邀请人 uid 与邀请码，报文与抓包 68B 逐字节一致', async () => {
     const types = await loadTypes();
-    const { service, sent } = buildHarness(types, { PlaceItem: coop.replies.PlaceItem });
+    const { service, sent } = buildHarness(types, { PlaceItem: coop.replies.PlaceItem, ListReceivedInvites: coop.replies.ListReceivedInvites });
     const trip = await service.placeTravelItem(undefined, {
         foodId: '8010011',
         toyId: '70110003',
@@ -295,14 +303,14 @@ test('同游出发：PlaceItem 带邀请人 uid 与邀请码，报文与抓包 6
     assert.equal(trip.status, 1);
 });
 
-test('同游出发缺少邀请码时直接拒绝，不发请求', async () => {
+test('同游出发缺少定向邀请码时直接拒绝，不发请求', async () => {
     const types = await loadTypes();
     const { service, sent } = buildHarness(types, { PlaceItem: coop.replies.PlaceItem });
     await assert.rejects(
         () => service.placeTravelItem(undefined, {
             foodId: '8010011', toyId: '70110003', dogId: '90031', companionUid: '1220537209',
         }),
-        /缺少邀请码/,
+        /缺少.*邀请码/,
     );
     assert.equal(sent.length, 0);
 });
@@ -315,7 +323,7 @@ test('收到邀请是扁平结构：uid / 昵称 / 总时长 / 邀请码', async
     assert.equal(row.nickname, '沐月');
     assert.equal(String(row.duration_sec), '11952', '总秒数，界面显示「总时长 3.3时」');
     assert.equal(String(row.duration_min), '240', '与出发页「约 4 小时」一致');
-    assert.equal(row.invite_code, '9c5cdb1e-3f0c-483b-8b7a-035e1e84c03b');
+    assert.equal(row.invite_uuid, '9c5cdb1e-3f0c-483b-8b7a-035e1e84c03b');
 });
 
 test('好友状态位：3=好友旅行中，带出发/归家时刻，顺序按可邀请优先', async () => {
@@ -422,7 +430,7 @@ test('启用看护：DeployDog 请求 {dog_id} 逐字节对齐抓包，另一只
     await assert.rejects(() => service.deployTravelDog('acc', '123456'), /宠物犬不存在/);
 });
 
-test('同行名单：ListSentInvites 的 state=6 行进入 companions（自己 + 好友一起展示）', async () => {
+test('同行名单不再用 ListSentInvites state=6 兜底', async () => {
     const types = await loadTypes();
     const body = Buffer.from(types.TravelListSentInvitesReply.encode(
         types.TravelListSentInvitesReply.fromObject({
@@ -433,16 +441,15 @@ test('同行名单：ListSentInvites 的 state=6 行进入 companions（自己 +
             ],
         }),
     ).finish()).toString('hex');
+    const info = pack(types.TravelGetTravelInfoReply, { data: { status: 1, trip: { dog_states: [] }, companions: [] } });
     const { service } = buildHarness(types, {
         ...replies,
-        GetTravelInfo: fixture.replies.GetTravelInfo,
+        GetTravelInfo: info,
         ListSentInvites: body,
     });
     const dto = await service.getTravelActivity();
-    assert.equal(dto.invites.companions.length, 1);
-    assert.equal(dto.invites.companions[0].uid, '1224669173');
-    assert.equal(dto.invites.companions[0].nickname, '非仙');
-    assert.equal(dto.invites.companions[0].avatar, 'https://example.test/a.png');
+    assert.equal(dto.invites.companions.length, 0, '当前同行者名单只来自 TravelData.companions');
+    assert.equal(dto.invites.alreadyCompanion, false, '陌生 state=6 不能表示当前行程同行关系');
 });
 
 test('收回守护宠物：WithdrawDog 请求体为空，回包 dog_id = 刚刚收回的那只', async () => {
@@ -522,6 +529,7 @@ test('同行名单：TravelData.field 11 是 repeated 好友，人数 = 列表�
     const data = types.TravelTravelData.encode(types.TravelTravelData.fromObject({
         companions: [
             { uid: 1224669173, nickname: '非仙', avatar: 'https://example.test/f.png', flag: 1 },
+            { flag: 1 },
         ],
     })).finish();
     const replyHex = Buffer.concat([Buffer.from([0x0a, data.length]), Buffer.from(data)]).toString('hex');
@@ -563,13 +571,13 @@ test('行囊购买：BuyGoodsRequest {goods_id:30001,num:1} 与抓包字节一�
 
 // ===== 游历结算 / 不带玩具出发（2026-12-11 15:21 抓包 + 逐帧对照） =====
 
-/** 构造一份 TravelData：settleClaimed=true 时带 0x65 已领标记。 */
+/** 归家后有 f5；领完只剩 f6 红点。 */
 function travelInfoHex(types, { settle = 'pending', status = 1, beginTime = 0, endTime = 0 } = {}) {
     const replyType = types.TravelGetTravelInfoReply;
     const settleData = settle === 'none' ? undefined : {
-        field_1: settle === 'claimed' ? Buffer.from([0x65]) : Buffer.alloc(0),
-        cities: [{ city_id: 4010101, end_time: 1796972728, field_3: 1, field_4: 1 }],
-        field_3: Buffer.from([1]),
+        ids: settle === 'claimed' ? [101] : [],
+        cities: [{ city_id: 4010101, first_discovered_at: 1796972728, visit_count: 1, is_new: 1 }],
+        diary_ids: [1],
     };
     const bytes = replyType.encode(replyType.fromObject({
         data: {
@@ -581,13 +589,14 @@ function travelInfoHex(types, { settle = 'pending', status = 1, beginTime = 0, e
                 ...(beginTime > 0 ? { begin_time: String(beginTime) } : {}),
                 ...(endTime > 0 ? { end_time: String(endTime) } : {}),
             },
-            settle: settleData,
+            settlement: settle === 'pending' ? { groups: [{ category: 5, entries: [{ item: { id: 1103, count: 288 } }] }] } : undefined,
+            red_dots: settleData,
         },
     })).finish();
     return Buffer.from(bytes).toString('hex');
 }
 
-test('游历结算待领判据：settle.cities 非空且 field_1 没有 0x65 已领标记', async () => {
+test('游历结算待领判据：归家有明细，领取后仅余红点', async () => {
     const types = await loadTypes();
     // status 不是状态枚举（归家待结算时仍保留上一次行程序号 1），不能拿来判「旅行中」；
     // 但 status=0 表示这一程已结算完，可作为「绝不可能待领」的兜底。
@@ -620,18 +629,18 @@ test('同游邀请窗口：第 2 次出发（status=2）且出发未超 1 小时
     assert.equal((await stale.service.getTravelActivity(undefined)).invites.inviteOpen, false, '超时窗口关闭');
 });
 
-test('SendInvite 回 status=3 时回读邀请列表核实，不凭单字段判死', async () => {
+test('SendInviteReply.f1 作为行程序号与 TravelData.f3 对照校验', async () => {
     const types = await loadTypes();
     const SendReply = types.TravelSendInviteReply;
     const ListReply = types.TravelListSentInvitesReply;
-    const sendHex = Buffer.from(SendReply.encode(SendReply.fromObject({ status: 3, expire_minutes: 30 })).finish()).toString('hex');
+    const sendHex = Buffer.from(SendReply.encode(SendReply.fromObject({ trip_seq: 3, expire_minutes: 30 })).finish()).toString('hex');
     const sentHex = (state) => Buffer.from(ListReply.encode(ListReply.fromObject({
         invites: [{ friend: { uid: '1006806548', nickname: '风筝有风' }, state }],
         total: 1,
     })).finish()).toString('hex');
 
     const now = 1796960000;
-    const info = travelInfoHex(types, { settle: 'none', status: 2, beginTime: now - 120, endTime: now + 3600 });
+    const info = travelInfoHex(types, { settle: 'none', status: 3, beginTime: now - 120, endTime: now + 3600 });
     // 窗口状态和发送前名单 state=1 均通过；SendInvite 后列表切换 state=2，确认请求已建立。
     const ok = buildHarness(types, {
         ...replies,
@@ -640,14 +649,15 @@ test('SendInvite 回 status=3 时回读邀请列表核实，不凭单字段判�
         ListSentInvites: calls => sentHex(calls.some(call => call.method === 'SendInvite') ? 2 : 1),
     });
     const result = await ok.service.sendTravelInvite('acc1', '1006806548');
-    assert.equal(result.status, 3);
-    assert.ok(result.note, '附带「等待响应」说明');
+    assert.equal(result.tripSeq, 3);
+    assert.equal(result.tripUuid, '', '旧回包未带 trip_uuid 时保持兼容');
 
-    // status=3 且列表仍是可邀请（state=1）→ 真失败，报错带上好友状态便于定位
-    const bad = buildHarness(types, { ...replies, GetTravelInfo: info, SendInvite: sendHex, ListSentInvites: sentHex(1) });
+    // 回包 trip_seq 与当前行程序号不符时拒绝确认。
+    const mismatched = Buffer.from(SendReply.encode(SendReply.fromObject({ trip_seq: 2, expire_minutes: 30 })).finish()).toString('hex');
+    const bad = buildHarness(types, { ...replies, GetTravelInfo: info, SendInvite: mismatched, ListSentInvites: sentHex(1) });
     await assert.rejects(
         () => bad.service.sendTravelInvite('acc1', '1006806548'),
-        err => /status=3/.test(err.message) && /状态 1/.test(err.message),
+        err => /行程序号与当前行程不一致/.test(err.message),
     );
 });
 
@@ -659,13 +669,13 @@ test('ClaimSettle 请求体为空，回包是全量 TravelData（与 GetTravelIn
             status: 0,
             basic: { level: 2, exp: 59 },
             trip: { dog_states: [{ dog_id: 90031, state: 0 }] },
-            settle: {
-                field_1: Buffer.from([0x65]),
-                cities: [{ city_id: 4010101, end_time: 1796972728 }],
+            red_dots: {
+                ids: [101],
+                cities: [{ city_id: 4010101, first_discovered_at: 1796972728 }],
             },
         },
     })).finish();
-    const harness = buildHarness(types, { ...replies, ClaimSettle: Buffer.from(bytes).toString('hex') });
+    const harness = buildHarness(types, { ...replies, GetTravelInfo: travelInfoHex(types), ClaimSettle: Buffer.from(bytes).toString('hex') });
     const result = await harness.service.claimTravelSettle(undefined);
     const call = harness.sent.find(entry => entry.method === 'ClaimSettle');
     assert.ok(call, '应发出 ClaimSettle');
@@ -675,17 +685,17 @@ test('ClaimSettle 请求体为空，回包是全量 TravelData（与 GetTravelIn
     assert.equal(result.trip.status, 0, '领完结算 status 回到 0');
 });
 
-/** 构造 ClaimSettle 回包：领成功时带 0x65 标记、status=0。 */
+/** 构造 ClaimSettle 回包：领取后仍有红点、status=0。 */
 function claimSettleHex(types, { claimed = true, status = 0 } = {}) {
     const replyType = types.TravelClaimSettleReply;
     const bytes = replyType.encode(replyType.fromObject({
         data: {
             status,
             basic: { level: 2, exp: 59 },
-            settle: {
-                field_1: claimed ? Buffer.from([0x65]) : Buffer.alloc(0),
-                cities: [{ city_id: 4010101, end_time: 1796972728, field_3: 1, field_4: 1 }],
-                field_3: Buffer.from([1]),
+            red_dots: {
+                ids: claimed ? [101] : [],
+                cities: [{ city_id: 4010101, first_discovered_at: 1796972728, visit_count: 1, is_new: 1 }],
+                diary_ids: [1],
             },
         },
     })).finish();
@@ -771,4 +781,234 @@ test('邀请发送前复核行程开始、截止、授权名单状态；任一�
         await assert.rejects(() => h.service.sendTravelInvite('acc', target), error => error.code.startsWith('TRAVEL_INVITE_'));
         assert.equal(h.sent.some(call => call.method === 'SendInvite'), false);
     }
+});
+
+test('12-13 归家：日记、结算明细与回执共享 5 组，红点 101 不代表已领', async () => {
+    const types = await loadTypes();
+    const groups = [[5, 1103, 288], [1, 70110003, 1], [6, 70110003, 1], [3, 1005, 88], [7, 1005, 90]]
+        .map(([category, id, count]) => ({ category, entries: [{ item: { id, count } }] }));
+    const settlement = { event_ids: [700023], groups, field_6: [4010102, 4010102], field_7: [4010601] };
+    const trip = { dog_states: [{ dog_id: 90031, state: 3 }], owned_dogs: [{ dog_id: 90031, state: 1797116270 }] };
+    const red_dots = { ids: [101], diary_ids: [1] };
+    const source = {
+        ...replies,
+        GetTravelInfo: pack(types.TravelGetTravelInfoReply, { data: { trip, status: 1, settlement, red_dots } }),
+        GetDiaries: pack(types.TravelGetDiariesReply, { diaries: [{ diary_id: 1, end_time: 1797101870, groups, city: '都江堰', second_city: '熊猫基地', field_9: 4010601, event_ids: [700023] }] }),
+        ClaimSettle: pack(types.TravelClaimSettleReply, { data: { red_dots }, settlement }),
+    };
+    const { service, sent } = buildHarness(types, source, {}, 1797144062);
+    const activity = await service.getTravelActivity();
+    assert.ok(activity.settlePending);
+    assert.deepEqual(activity.redDots.ids, ['101']);
+    assert.deepEqual(activity.settlement.locations, [['4010102', '4010102'], ['4010601']]);
+    assert.deepEqual(activity.settlement.eventIds, ['700023']);
+    const diary = activity.diaries[0];
+    assert.equal(diary.diaryId, 1);
+    assert.equal(diary.createdAt, 1797101870);
+    assert.deepEqual(diary.eventIds, ['700023']);
+    assert.equal(diary.secondCity, '熊猫基地');
+    assert.deepEqual(diary.groups, activity.settlement.groups);
+    assert.equal(diary.rewards.length, 5);
+    const totals = {};
+    for (const { id, count } of diary.rewards) totals[id] = (totals[id] || 0) + Number(count);
+    assert.deepEqual(totals, { 1103: 288, 70110003: 2, 1005: 178 });
+    assert.deepEqual((await service.claimTravelSettle()).settlement, activity.settlement);
+    assert.equal((await service.claimTravelSettle()).alreadyClaimed, true);
+    assert.equal(sent.filter(row => row.method === 'ClaimSettle').length, 1);
+    source.GetTravelInfo = pack(types.TravelGetTravelInfoReply, { data: { status: 2, red_dots: { cities: [{ city_id: 4010102 }] } } });
+    assert.equal((await service.getTravelActivity()).settlePending, false);
+});
+
+test('红点按页清除，空子消息、5/0 显式零与地图历史分离', async () => {
+    const types = await loadTypes();
+    const cities = [4010102, 4010601].map((city_id, i) => ({ city_id, first_discovered_at: 1797101870, visit_count: 2 - i }));
+    const { service, sent } = buildHarness(types, {
+        ...replies, GetMap: pack(types.TravelGetMapReply, { cities }), GetDiaries: '',
+        GetTravelRedDot: pack(types.TravelGetTravelRedDotReply, { red_dots: { cities, ids: [101], diary_ids: [1], field_5: 1 } }),
+        MarkRedDot: '0a00',
+    });
+    for (const section of ['coop', 'diary', 'map', 'trip']) {
+        assert.deepEqual(await service.markTravelRedDots(section), { ids: [], cities: [], diaries: [], invitation: false });
+    }
+    const calls = sent.filter(row => row.method === 'MarkRedDot');
+    assert.equal(calls[0].body.toString('hex'), '0a0408051000');
+    assert.equal(calls[1].body.toString('hex'), '0a0408031001');
+    assert.deepEqual(decode(types, 'MarkRedDotRequest', calls[2].body).marks, [{ kind: '2', id: '4010102' }, { kind: '2', id: '4010601' }]);
+    assert.equal(calls[3].body.toString('hex'), '0a0408011065');
+    const map = await service.getTravelMap();
+    assert.deepEqual(map.cities.map(city => city.visitCount), [2, 1]);
+    assert.deepEqual(map.cities.map(city => city.firstDiscoveredAt), [1797101870, 1797101870]);
+    assert.deepEqual(map.cities.map(city => city.cardIds), [[], []]);
+    const view = await service.getTravelActivity();
+    assert.equal(view.cities.filter(city => city.discovered && !city.isNew).length, 2);
+    assert.throws(() => service.markTravelRedDots('unknown'), /未知/);
+    const empty = buildHarness(types, { GetTravelRedDot: '0a00' });
+    await empty.service.markTravelRedDots('diary');
+    assert.deepEqual(empty.sent.map(row => row.method), ['GetTravelRedDot']);
+});
+
+test('初始行囊对照领取前后快照，空行囊不重复提交', async () => {
+    const types = await loadTypes();
+    const items = [{ id: 8010011, count: 3 }, { id: 70110003, count: 3 }];
+    const source = {
+        ...replies,
+        GetTravelInfo: pack(types.TravelGetTravelInfoReply, { data: { field_10: { field_1: 1, items }, companions: [{ flag: 1 }] } }),
+        ClaimInitialItem: pack(types.TravelClaimInitialItemReply, { data: { remaining: items } }),
+        ListSentInvites: '',
+    };
+    const { service, sent } = buildHarness(types, source);
+    const view = await service.getTravelActivity();
+    assert.equal(view.invites.companionCount, 0);
+    assert.equal(view.initialItemsPending, true);
+    assert.deepEqual(view.initialItems.map(row => row.id), ['8010011', '70110003']);
+    assert.deepEqual((await service.claimTravelInitialItem()).remaining, view.initialItems);
+    source.GetTravelInfo = source.ClaimInitialItem;
+    assert.equal((await service.getTravelActivity()).initialItemsPending, false);
+    await assert.rejects(service.claimTravelInitialItem(), /没有待领/);
+    assert.equal(sent.filter(row => row.method === 'ClaimInitialItem').length, 1);
+});
+
+test('同游实时校验 f8，回填非固定槽位 4，已接受、过期和失配均不出发', async () => {
+    const types = await loadTypes();
+    const invite = { trip_seq: 4, uid: 123456, state: 1, duration_sec: 12816, elapsed_sec: 1890, invite_uuid: 'test-invite' };
+    const received = row => pack(types.TravelListReceivedInvitesReply, { invites: [row] });
+    const source = { ...replies, ListReceivedInvites: received(invite) };
+    const { service, sent } = buildHarness(types, source);
+    const input = { foodId: '8010011', dogId: '90031', companionUid: '123456', inviteCode: 'test-invite' };
+    const row = (await service.getTravelActivity()).invites.received[0];
+    assert.equal(row.state, 1);
+    assert.equal(row.elapsedSec, 1890);
+    assert.equal(row.remainingSec, 10926);
+    await service.placeTravelItem(null, input);
+    assert.equal(decode(types, 'PlaceItemRequest', sent.at(-1).body).trip_seq, '4');
+    for (const patch of [{ state: 2 }, { elapsed_sec: 12816 }, { invite_uuid: 'changed' }, { trip_seq: 0 }]) {
+        source.ListReceivedInvites = received({ ...invite, ...patch });
+        await assert.rejects(service.placeTravelItem(null, input), /同游邀请/);
+    }
+    assert.equal(sent.filter(row => row.method === 'PlaceItem').length, 1);
+});
+
+test('v2 同游字段：邀请方 trip UUID 与定向 invite UUID 独立，接收方回填 trip_seq 与 invite_uuid', async () => {
+    const types = await loadTypes();
+    const tripUuid = 'TRIP_UUID_A';
+    const inviteUuid = 'INVITE_UUID_A_TO_B';
+    assert.notEqual(tripUuid, inviteUuid);
+    const sendReply = pack(types.TravelSendInviteReply, { trip_seq: 3, expire_minutes: 30, trip_uuid: tripUuid });
+    const received = pack(types.TravelListReceivedInvitesReply, {
+        invites: [{ trip_seq: 3, uid: 1220537209, state: 1, invite_uuid: inviteUuid }],
+    });
+    const sent = pack(types.TravelPlaceItemRequest, {
+        food: { id: 8010011, count: 1 }, dog_id: 90031,
+        companion_uid: 1220537209, trip_seq: 3, invite_uuid: inviteUuid,
+    });
+    const decodedSend = decode(types, 'SendInviteReply', hex(sendReply));
+    const decodedReceived = decode(types, 'ListReceivedInvitesReply', hex(received)).invites[0];
+    const decodedPlace = decode(types, 'PlaceItemRequest', hex(sent));
+    assert.equal(String(decodedSend.trip_seq), '3');
+    assert.equal(decodedSend.trip_uuid, tripUuid);
+    assert.equal(String(decodedReceived.trip_seq), '3');
+    assert.equal(decodedReceived.invite_uuid, inviteUuid);
+    assert.equal(String(decodedPlace.trip_seq), '3');
+    assert.equal(decodedPlace.invite_uuid, inviteUuid);
+    assert.equal(decodedPlace.invite_uuid === decodedSend.trip_uuid, false);
+    assert.equal(decodedPlace.toy, undefined, '无玩具时省略 PlaceItem.f2');
+});
+
+test('v2 结算、日记、地图与红点字段按抓包语义解码', async () => {
+    const types = await loadTypes();
+    const groups = [{ category: 2, entries: [{ item: { id: 1700003, count: 1 }, is_new: true }] }];
+    const settlement = decode(types, 'ClaimSettleReply', hex(pack(types.TravelClaimSettleReply, {
+        settlement: { event_ids: [700023], groups, field_6: [4010102, 4010102], field_7: [4010601] },
+    })));
+    assert.deepEqual(settlement.settlement.event_ids.map(String), ['700023']);
+    assert.equal(settlement.settlement.groups[0].entries[0].is_new, true);
+    assert.deepEqual(settlement.settlement.field_6.map(String), ['4010102', '4010102']);
+    const diary = decode(types, 'GetDiariesReply', hex(pack(types.TravelGetDiariesReply, {
+        diaries: [{ diary_id: 2, end_time: 1797168399, event_ids: [700022], groups }],
+    }))).diaries[0];
+    assert.equal(String(diary.diary_id), '2');
+    assert.deepEqual(diary.event_ids.map(String), ['700022']);
+    assert.equal(diary.groups[0].entries[0].is_new, true);
+    const map = decode(types, 'GetMapReply', hex(pack(types.TravelGetMapReply, {
+        cities: [{ city_id: 4010102, first_discovered_at: 1797062041, visit_count: 3, is_new: 1, card_ids: [1700002, 1700003] }],
+    }))).cities[0];
+    assert.equal(String(map.first_discovered_at), '1797062041');
+    assert.deepEqual(map.card_ids.map(String), ['1700002', '1700003']);
+    const redDots = decode(types, 'GetTravelRedDotReply', hex(pack(types.TravelGetTravelRedDotReply, {
+        red_dots: { ids: [101], diary_ids: [2] },
+    })));
+    assert.deepEqual(redDots.red_dots.ids.map(String), ['101']);
+    assert.deepEqual(redDots.red_dots.diary_ids.map(String), ['2']);
+});
+
+test('GrowthFund Operate(101) f202 嵌套结构编码为 {202:{1:{1,2}}}', async () => {
+    const types = await loadTypes();
+    const request = types.TravelGrowthFundOperateRequest.fromObject({
+        activity_id: 2026122501,
+        operate_type: 101,
+        field_202: { field_1: { field_1: 1, field_2: 2 } },
+    });
+    const bytes = types.TravelGrowthFundOperateRequest.encode(request).finish();
+    const decoded = types.TravelGrowthFundOperateRequest.toObject(
+        types.TravelGrowthFundOperateRequest.decode(bytes), { longs: String },
+    );
+    assert.equal(String(decoded.operate_type), '101');
+    assert.equal(String(decoded.field_202.field_1.field_1), '1');
+    assert.equal(String(decoded.field_202.field_1.field_2), '2');
+});
+
+test('SendInvite 行程序号回读记录确认发送，不把顶层 f2 当成已发或已同行', async () => {
+    const types = await loadTypes();
+    let sentFlag = 0;
+    const now = 1797144300;
+    const source = {
+        ...replies, GetTravelInfo: travelInfoHex(types, { settle: 'none', status: 2, beginTime: now - 60, endTime: now + 8000 }),
+        ListSentInvites: () => pack(types.TravelListSentInvitesReply, { invites: [{ friend: { uid: 123456 }, state: 1, sent_flag: sentFlag }], field_2: 1 }),
+        SendInvite: () => { sentFlag = 1; return '0802101e'; },
+    };
+    const { service, sent } = buildHarness(types, source, {}, now);
+    assert.equal((await service.sendTravelInvite(null, '123456')).tripSeq, 2);
+    assert.equal((await service.getTravelActivity()).invites.alreadyCompanion, false);
+    await assert.rejects(service.sendTravelInvite(null, '123456'), /已发送/);
+    assert.equal(sent.filter(row => row.method === 'SendInvite').length, 1);
+});
+
+test('GetFriendCardCounts 使用己方顶层数量与好友真实数量/拥有位', async () => {
+    const types = await loadTypes();
+    const reply = pack(types.CardBookGetFriendCardCountsReply, {
+        self_count: 2,
+        counts: [
+            { uid: 111, count: 3, field_3: 1, owned: 1 },
+            { uid: 222, field_3: 1 },
+            { uid: 333, count: 1, field_3: 1 },
+        ],
+    });
+    const { service, sent } = buildHarness(types, { GetFriendCardCounts: reply });
+    const result = await service.getTravelCardHolders('1700002');
+    assert.equal(result.selfCount, 2);
+    assert.deepEqual(result.holders, [{ uid: '111', count: 3, owned: true }]);
+    assert.equal(sent[0].body.toString('hex'), '08a2e167');
+});
+
+test('ClearNewCards 与 GiftCard 按协议编码并回传剩余赠卡次数', async () => {
+    const types = await loadTypes();
+    const clear = pack(types.CardBookClearNewCardsReply, { card_ids: [1700003] });
+    const gift = pack(types.CardBookGiftCardReply, {
+        updated_card: { card_id: 1700002, count: 1, field_4: 1797067540, field_6: 90001 },
+        give_left: 2,
+    });
+    const { service, sent } = buildHarness(types, { ClearNewCards: clear, GiftCard: gift });
+    assert.deepEqual(await service.clearTravelNewCards(undefined, ['1700003']), { cardIds: ['1700003'] });
+    const result = await service.giftTravelCard(undefined, '1220537209', '1700002');
+    assert.equal(result.giveLeft, 2);
+    assert.equal(result.card.id, '1700002');
+    const clearRequest = types.CardBookClearNewCardsRequest.decode(sent[0].body);
+    assert.deepEqual(clearRequest.card_ids.map(String), ['1700003']);
+    const giftRequest = types.CardBookGiftCardRequest.decode(sent[1].body);
+    assert.match(giftRequest.uuid, /^[0-9a-f-]{36}$/i);
+    assert.equal(String(giftRequest.target_uid), '1220537209');
+    assert.equal(String(giftRequest.card_id), '1700002');
+    const notifyType = types.CardBookCardBookChangedNotify;
+    const notify = notifyType.decode(hex(pack(notifyType, { cards: [{ card_id: 1700002, count: 1, field_6: 90001 }] })));
+    assert.deepEqual(notify.cards.map(card => String(card.card_id)), ['1700002']);
 });

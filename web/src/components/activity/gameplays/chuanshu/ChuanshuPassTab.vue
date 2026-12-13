@@ -5,6 +5,7 @@ import { computed, ref } from 'vue'
 const props = defineProps<{
   pass: TravelPassDto | null
   pending?: boolean
+  disabled?: boolean
 }>()
 const emit = defineEmits<{ claim: [] }>()
 
@@ -13,24 +14,30 @@ const progress = computed(() => props.pass?.progress ?? 0)
 const claimable = computed(() => new Set(props.pass?.claimable ?? []))
 const unlocked = computed(() => !!props.pass?.unlocked)
 const failedRewards = ref(new Set<string>())
-function rewardKey(tierId: number, index: number) {
-  return `${tierId}-${index}`
-}
-function markRewardFailed(tierId: number, index: number) {
-  failedRewards.value = new Set(failedRewards.value).add(rewardKey(tierId, index))
-}
+const nextTier = computed(() => tiers.value.find(tier => target(tier) > progress.value))
+const nextTarget = computed(() => nextTier.value ? target(nextTier.value) : 0)
+const lanes = [
+  { key: 'freeRewards', label: '免费', style: 'lane--free' },
+  { key: 'rewards', label: '进阶', style: 'lane--paid' },
+] as const
 
 function target(tier: TravelPassTierDto) {
   const condition = tier.conditions.find(row => row.target > 0)
   return condition ? condition.target : 0
 }
 
-function stateLabel(tier: TravelPassTierDto) {
+function stateLabel(tier: TravelPassTierDto, lane: 'freeRewards' | 'rewards') {
+  if (!tier[lane]?.length)
+    return '—'
+  if (lane === 'rewards' && !unlocked.value)
+    return '未解锁'
+  if (lane === 'freeRewards' && tier.freeClaimed)
+    return '已领取'
   if (tier.state === 3)
     return '已领取'
-  if (tier.state === 2)
+  if (claimable.value.has(tier.id))
     return '可领取'
-  return '未达成'
+  return tier.state === 1 ? '未达成' : '暂无可领'
 }
 
 function number(value: string | number) {
@@ -45,7 +52,11 @@ function number(value: string | number) {
     <header class="pass__bar">
       <div class="pass__score">
         <b>{{ progress.toLocaleString('zh-CN') }}</b>
-        <span>积分</span>
+        <span>纪行积分</span>
+        <template v-if="nextTier">
+          <span>距第 {{ nextTier.id }} 档还差 {{ (nextTarget - progress).toLocaleString('zh-CN') }}</span>
+          <progress :value="progress" :max="nextTarget" :aria-label="`第 ${nextTier.id} 档积分进度`" />
+        </template>
       </div>
       <div class="pass__actions">
         <span v-if="!unlocked" class="pass__hint">
@@ -54,7 +65,7 @@ function number(value: string | number) {
         <button
           type="button"
           class="pass__claim"
-          :disabled="pending || !claimable.size"
+          :disabled="pending || disabled || !claimable.size"
           @click="emit('claim')"
         >
           {{ pending ? '领取中…' : claimable.size ? `一键领取 ${claimable.size} 档` : '暂无可领取' }}
@@ -62,56 +73,42 @@ function number(value: string | number) {
       </div>
     </header>
 
-    <div class="pass__grid">
+    <p v-if="!tiers.length" class="pass__hint">暂未返回战令档位</p>
+    <div v-else class="pass__grid">
       <article
         v-for="tier in tiers"
         :key="tier.id"
         class="tier"
         :class="{
           'tier--claimed': tier.state === 3,
-          'tier--ready': tier.state === 2,
+          'tier--ready': claimable.has(tier.id),
         }"
       >
         <header class="tier__head">
           <b>{{ tier.id }} 档</b>
-          <span>{{ target(tier) ? `${target(tier).toLocaleString('zh-CN')} 积分` : '无门槛' }}</span>
+          <span v-if="target(tier)">{{ target(tier).toLocaleString('zh-CN') }} 积分</span>
+          <span v-else-if="tier.conditions.some(row => row.reached)">已达成</span>
         </header>
 
-        <div class="lane lane--free">
-          <span class="lane__tag">免费</span>
+        <div v-for="lane in lanes" :key="lane.key" class="lane" :class="[lane.style, { 'lane--locked': lane.key === 'rewards' && !unlocked }]">
+          <span class="lane__tag">{{ lane.label }}</span>
           <div class="lane__items">
-            <span v-for="(item, index) in tier.rewards" :key="`${tier.id}-f-${index}`" class="lane__item">
+            <span v-for="(item, index) in tier[lane.key]" :key="`${item.id}-${index}`" class="lane__item" :title="item.name || `物品 #${item.id}`">
               <i class="lane__icon">
-                <img v-if="item.image && !failedRewards.has(rewardKey(tier.id, index))" :src="item.image" :alt="item.name" @error="markRewardFailed(tier.id, index)">
-                <span v-else>{{ item.name.slice(0, 1) }}</span>
+                <img v-if="item.image && !failedRewards.has(item.image)" :src="item.image" alt="" @error="failedRewards.add(item.image)">
+                <span v-else>{{ item.name.slice(0, 1) || '礼' }}</span>
               </i>
-              <span class="lane__name">{{ item.name }}</span>
+              <span class="lane__name">{{ item.name || `#${item.id}` }}</span>
               <small>×{{ number(item.count) }}</small>
             </span>
-            <span v-if="!tier.rewards.length" class="lane__empty">—</span>
+            <span v-if="!tier[lane.key]?.length" class="lane__empty">—</span>
           </div>
-          <span class="lane__state">{{ stateLabel(tier) }}</span>
-        </div>
-
-        <div class="lane lane--paid" :class="{ 'lane--locked': !unlocked }">
-          <span class="lane__tag">进阶</span>
-          <div class="lane__items">
-            <span v-for="(item, index) in tier.rewards" :key="`${tier.id}-p-${index}`" class="lane__item">
-              <i class="lane__icon">
-                <img v-if="item.image && !failedRewards.has(rewardKey(tier.id, index))" :src="item.image" :alt="item.name" @error="markRewardFailed(tier.id, index)">
-                <span v-else>{{ item.name.slice(0, 1) }}</span>
-              </i>
-              <span class="lane__name">{{ item.name }}</span>
-              <small>×{{ number(item.count) }}</small>
-            </span>
-            <span v-if="!tier.rewards.length" class="lane__empty">—</span>
-          </div>
-          <span class="lane__state">{{ unlocked ? stateLabel(tier) : '未解锁' }}</span>
+          <span class="lane__state">{{ stateLabel(tier, lane.key) }}</span>
         </div>
       </article>
     </div>
 
-    <footer class="pass__foot">
+    <footer v-if="tiers.length" class="pass__foot">
       <span>共 {{ tiers.length }} 档 · 已领取 {{ tiers.filter(tier => tier.state === 3).length }} 档</span>
       <span v-if="pass?.costs.length">
         进阶解锁：{{ pass.costs.map(item => `${item.name} ×${item.count}`).join(' · ') }}
@@ -123,9 +120,9 @@ function number(value: string | number) {
 <style scoped>
 .pass {
   --chuanshu-accent: #c96a35;
-  --chuanshu-accent-soft: #fbeee2;
+  --chuanshu-accent-soft: color-mix(in srgb, var(--chuanshu-accent) 11%, var(--ui-surface-solid));
   --chuanshu-paid: #6c7cae;
-  --chuanshu-paid-soft: #eef0f8;
+  --chuanshu-paid-soft: color-mix(in srgb, var(--chuanshu-paid) 11%, var(--ui-surface-solid));
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -146,8 +143,14 @@ function number(value: string | number) {
 }
 .pass__score {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 5px;
+}
+.pass__score progress {
+  flex: 1 0 100%;
+  height: 6px;
+  accent-color: var(--chuanshu-accent);
 }
 .pass__score b {
   font-size: 22px;
@@ -161,6 +164,7 @@ function number(value: string | number) {
 }
 .pass__actions {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 10px;
 }
@@ -269,6 +273,7 @@ function number(value: string | number) {
 }
 .lane__item {
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   gap: 4px;
   min-width: 0;
@@ -301,6 +306,7 @@ function number(value: string | number) {
   max-width: 76px;
 }
 .lane__item small {
+  flex: none;
   font-size: 10.5px;
   color: var(--ui-muted);
 }
@@ -330,6 +336,14 @@ function number(value: string | number) {
   color: var(--ui-subtle);
 }
 @media (max-width: 720px) {
+  .pass__bar {
+    flex-wrap: wrap;
+  }
+  .pass__actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
   .pass__grid {
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   }
