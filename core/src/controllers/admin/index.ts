@@ -30,6 +30,7 @@ const { mountMailboxRoutes } = require('./mailbox-routes');
 const {
     setupSocketIO,
     emitRealtimeStatus: _emitStatus,
+    emitRealtimeTravelUpdate: _emitTravelUpdate,
     emitRealtimeLog: _emitLog,
     emitRealtimeAccountLog: _emitAccountLog,
 } = require('./socket');
@@ -179,6 +180,11 @@ function emitRealtimeStatus(accountId: string, status: any): void {
     _emitStatus(ctx, accountId, status);
 }
 
+function emitRealtimeTravelUpdate(accountId: string, reason: string): void {
+    if (!ctx) return;
+    _emitTravelUpdate(ctx, accountId, reason);
+}
+
 function emitRealtimeLog(entry: any): void {
     if (!ctx) return;
     _emitLog(ctx, entry);
@@ -192,6 +198,7 @@ function emitRealtimeAccountLog(entry: any): void {
 module.exports = {
     startAdminServer, stopAdminServer,
     emitRealtimeStatus,
+    emitRealtimeTravelUpdate,
     emitRealtimeLog,
     emitRealtimeAccountLog,
 };

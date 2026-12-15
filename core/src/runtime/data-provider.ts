@@ -212,6 +212,8 @@ function createDataProvider(options: DataProviderOptions) {
         getTravelDiaries: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'getTravelDiaries'),
         getTravelPass: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'getTravelPass'),
         getTravelCardHolders: (accountRef: string, cardId: unknown) => callWorkerApi(resolveAccountRefId(accountRef), 'getTravelCardHolders', cardId),
+        getTravelCardInbox: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'getTravelCardInbox'),
+        claimTravelCardGift: (accountRef: string, giftId: unknown) => callWorkerApi(resolveAccountRefId(accountRef), 'claimTravelCardGift', giftId),
         clearTravelNewCards: (accountRef: string, cardIds: unknown) => callWorkerApi(resolveAccountRefId(accountRef), 'clearTravelNewCards', cardIds),
         giftTravelCard: (accountRef: string, targetUid: unknown, cardId: unknown) => callWorkerApi(resolveAccountRefId(accountRef), 'giftTravelCard', targetUid, cardId),
         claimTravelPass: (accountRef: string) => callWorkerApi(resolveAccountRefId(accountRef), 'claimTravelPass'),

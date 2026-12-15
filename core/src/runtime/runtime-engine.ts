@@ -22,6 +22,7 @@ interface RuntimeEngineOptions {
     onStatusSync?: (accountId: string, status: any, accountName?: string) => void;
     onLog?: (entry: any, accountId?: string, accountName?: string) => void;
     onAccountLog?: (entry: any) => void;
+    onTravelUpdate?: (accountId: string, reason: string) => void;
     startAdminServer?: (dataProvider: any) => void;
 }
 
@@ -36,6 +37,7 @@ function createRuntimeEngine(options: RuntimeEngineOptions = {}) {
     const onStatusSync = typeof options.onStatusSync === 'function' ? options.onStatusSync : null;
     const onLog = typeof options.onLog === 'function' ? options.onLog : null;
     const onAccountLog = typeof options.onAccountLog === 'function' ? options.onAccountLog : null;
+    const onTravelUpdate = typeof options.onTravelUpdate === 'function' ? options.onTravelUpdate : null;
     const startAdminServer = typeof options.startAdminServer === 'function' ? options.startAdminServer : null;
 
     const runtimeState = createRuntimeState({
@@ -93,6 +95,9 @@ function createRuntimeEngine(options: RuntimeEngineOptions = {}) {
         onWorkerLog: (entry: any, accountId: string, accountName?: string) => {
             runtimeEvents.emit('worker_log', { entry, accountId, accountName });
             if (onLog) onLog(entry, accountId, accountName);
+        },
+        onTravelUpdate: (accountId: string, reason: string) => {
+            if (onTravelUpdate) onTravelUpdate(accountId, reason);
         },
     });
     const dataProvider = createDataProvider({

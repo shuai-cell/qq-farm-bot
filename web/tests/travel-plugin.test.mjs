@@ -72,6 +72,28 @@ test('离线账号保存仅发送插件字段，撤销还原数组，未确认�
   assert.match(ui.feedback.value, /尚未确认/)
 })
 
+test('等待指定好友默认关闭、按账号保存，并从跨账号同步排除', async t => {
+  const calls = []
+  const { ui } = mock(t, {
+    get: async () => result({ travel_auto_enabled: false }),
+    post: async (_url, body, options) => {
+      calls.push([options.headers['x-account-id'], body.automation])
+      return result(body.automation)
+    },
+  })
+  await settle()
+  assert.equal(ui.draft.value.travel_auto_wait_friend, false)
+  ui.draft.value.travel_auto_wait_friend = true
+  assert.equal(ui.dirty.value, true)
+  await ui.save()
+  assert.equal(calls[0][1].travel_auto_wait_friend, true)
+  assert.equal(ui.saved.value.travel_auto_wait_friend, true)
+  assert.deepEqual(ui.dirty.value, false)
+  assert.deepEqual(await ui.sync(['B']), [])
+  assert.equal(calls[1][0], 'B')
+  assert.equal('travel_auto_wait_friend' in calls[1][1], false)
+})
+
 test('A → B → A 切换时失效的加载不覆盖新草稿；失败重试不丢失更改', async t => {
   const requests = []
   const { ui } = mock(t, {

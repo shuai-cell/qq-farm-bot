@@ -4,6 +4,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ChuanshuMapTab, ChuanshuMemoryTab, ChuanshuTripTab } from '@/components/activity/gameplays/chuanshu'
 import { useAccountStore } from '@/stores/account'
 import { useTravelStore } from '@/stores/travel'
+import { useStatusStore } from '@/stores/status'
 
 /**
  * 「个人 → 宠物旅行」面板：宠物旅行是长期玩法，故从活动页独立出来常驻。
@@ -17,6 +18,7 @@ const props = withDefaults(defineProps<{ active?: boolean }>(), { active: true }
 
 const accountStore = useAccountStore()
 const travelStore = useTravelStore()
+const statusStore = useStatusStore()
 const { currentAccountId } = storeToRefs(accountStore)
 const { activity, loading, error, pending } = storeToRefs(travelStore)
 
@@ -52,22 +54,30 @@ const selfAvatar = computed(() => String(accountStore.currentAccount?.avatar || 
 const selfName = computed(() => String(accountStore.currentAccount?.nick || accountStore.currentAccount?.name || '我'))
 
 const pendingMap = computed<Record<string, boolean>>(() => pending.value ?? {})
+const syncNeeded = ref(false)
 
 async function refresh() {
   const id = accountId()
-  if (!id || loading.value || Object.values(pending.value).some(Boolean))
+  if (!props.active || document.hidden || !id || loading.value || Object.values(pending.value).some(Boolean))
     return
+  syncNeeded.value = false
   await travelStore.load(id, true)
 }
 
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 function onVisibilityChange() {
-  if (props.active && document.visibilityState === 'visible' && activity.value?.active)
+  if (document.hidden) {
+    stopPolling()
+    travelStore.cancelLoad()
+  }
+  else if (props.active) {
+    startPolling()
     void refresh()
+  }
 }
 
 function startPolling() {
-  if (refreshTimer)
+  if (refreshTimer || document.hidden || !props.active)
     return
   refreshTimer = setInterval(() => {
     if (props.active && document.visibilityState === 'visible' && activity.value?.active && !loading.value)
@@ -90,6 +100,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   stopPolling()
+  travelStore.cancelLoad()
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 
@@ -101,14 +112,28 @@ watch(() => props.active, (active, wasActive) => {
   }
   else {
     stopPolling()
+    travelStore.cancelLoad()
   }
 })
 
 watch(currentAccountId, () => {
   companion.value = null
   activeTab.value = 'trip'
-  void travelStore.load(accountId(), true)
-}, { immediate: true })
+  travelStore.selectAccount(accountId())
+  syncNeeded.value = false
+  void refresh()
+}, { immediate: true, flush: 'sync' })
+
+watch(() => statusStore.travelUpdate, (update) => {
+  if (update?.accountId === accountId()) {
+    syncNeeded.value = true
+    void refresh()
+  }
+})
+watch([loading, pending], () => {
+  if (syncNeeded.value)
+    void refresh()
+}, { deep: true })
 
 function place(input: { foodId: string, foodCount?: number, toyId: string, dogId: string, companionUid?: string, inviteCode?: string }) {
   const id = accountId()
@@ -163,6 +188,14 @@ function loadCardHolders(cardId: string) {
   if (!cardId)
     return
   travelStore.loadCardHolders(accountId(), cardId)
+}
+function askCard(cardId: string, uid: string) {
+  if (props.active && !document.hidden)
+    void travelStore.askCard(accountId(), cardId, uid)
+}
+function claimCardGift(giftId: string) {
+  if (props.active && !document.hidden)
+    void travelStore.claimCardGift(accountId(), giftId)
 }
 function joinPartner(partner: { uid: string, inviteCode: string, nickname: string }) {
   companion.value = partner
@@ -255,12 +288,18 @@ function claimInitial() {
       <ChuanshuMapTab v-else-if="activeTab === 'map'" :activity="activity" />
       <ChuanshuMemoryTab
         v-else-if="activeTab === 'memory' || activeTab === 'diary'"
+        :key="accountId()"
         :section="activeTab === 'diary' ? 'diary' : 'memory'"
         :activity="activity"
         :card-holders="travelStore.cardHolders"
+        :holder-errors="travelStore.cardHolderErrors"
+        :disabled="loading || !!error || !props.active"
+        :card-inbox="activity?.cardInbox"
         :pending="pendingMap"
         @unlock-card="unlockCard"
         @load-holders="loadCardHolders"
+        @ask-card="askCard"
+        @claim-gift="claimCardGift"
       />
     </div>
   </div>

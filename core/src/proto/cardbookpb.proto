@@ -79,6 +79,28 @@ message CardBookChangedNotify {
 // 实测为空消息；随 ClearNewCards 清除后推送。
 message CardBookRedDotNotify {}
 
+// 2026-12-15 001277/001286/001311：通知仅表示礼物进入收件箱，尚未入册。
+message CardGiftReceivedNotify {
+    string uuid = 1;
+    int64 field_2 = 2;
+    int64 sender_uid = 3;
+    int64 card_id = 4;
+    int64 created_at = 5;
+    int64 sender_dog_id = 6;
+    string sender_name = 7;
+    int64 companion_dog_id = 8;
+}
+
+// 空请求已证实；非空回复的 wrapper 未保存在工作区证据中，暂不猜字段。
+message GetCardInboxRequest {}
+
+
+// 001258/001263 的 f1 与收件箱 UUID 一一对应。回包暂按不透明字节处理，
+// Claim 后重读 GetCardBook 验证入册，不猜奖励子消息字段。
+message ClaimCardGiftRequest {
+    string uuid = 1;
+}
+
 message GiftCardRequest {
     string uuid = 1;       // 每次请求使用独立的 36 字符 UUID
     int64 target_uid = 2;

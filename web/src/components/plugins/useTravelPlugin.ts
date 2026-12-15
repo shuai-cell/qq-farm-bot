@@ -7,6 +7,11 @@ import { isTravelActivityActive, travelPluginConfig, travelPluginDefaults } from
 export type TravelPluginTab = 'config' | 'rules' | 'status' | 'help'
 export interface TravelLog { ts?: number, time: string, msg: string, meta?: { event?: string, result?: string } }
 
+export type TravelPluginConfig = TravelAutomationConfig & { travel_auto_wait_friend: boolean }
+function pluginConfig(input: Partial<TravelAutomationConfig> & { travel_auto_wait_friend?: boolean }, nowSec: number): TravelPluginConfig {
+  return { ...travelPluginConfig(input, nowSec), travel_auto_wait_friend: input.travel_auto_wait_friend === true }
+}
+
 function requestOptions(id: string, signal?: AbortSignal) {
   return { headers: { 'x-account-id': id }, timeout: 30000, skipErrorToast: true, signal }
 }
@@ -30,8 +35,8 @@ async function postConfig(id: string, automation: Partial<TravelAutomationConfig
 export function useTravelPlugin(initialId: string, clock: () => number, isRunning: (id: string) => boolean) {
   const accountId = ref(initialId)
   const tab = ref<TravelPluginTab>('config')
-  const draft = ref(travelPluginDefaults())
-  const saved = ref<TravelAutomationConfig | null>(null)
+  const draft = ref<TravelPluginConfig>({ ...travelPluginDefaults(), travel_auto_wait_friend: false })
+  const saved = ref<TravelPluginConfig | null>(null)
   const loading = ref(false)
   const saving = ref(false)
   const loadError = ref('')
@@ -54,7 +59,7 @@ export function useTravelPlugin(initialId: string, clock: () => number, isRunnin
 
   function revert() {
     if (saved.value)
-      draft.value = travelPluginConfig(saved.value, now.value)
+      draft.value = pluginConfig(saved.value, now.value)
     feedback.value = ''
   }
 
@@ -64,7 +69,7 @@ export function useTravelPlugin(initialId: string, clock: () => number, isRunnin
     controller.abort()
     controller = new AbortController()
     saved.value = null
-    draft.value = travelPluginDefaults()
+    draft.value = { ...travelPluginDefaults(), travel_auto_wait_friend: false }
     snapshot.value = null
     logs.value = []
     tripError.value = logsError.value = feedback.value = loadError.value = ''
@@ -81,7 +86,7 @@ export function useTravelPlugin(initialId: string, clock: () => number, isRunnin
         throw new Error(getApiErrorMessage(data, '当前服务端未返回宠物游历配置'))
       if (Number(data.data.serverTime) > 0)
         offset.value = Number(data.data.serverTime) - clock()
-      saved.value = travelPluginConfig(data.data.automation, now.value)
+      saved.value = pluginConfig(data.data.automation, now.value)
       revert()
       void refresh()
     }
@@ -151,11 +156,11 @@ export function useTravelPlugin(initialId: string, clock: () => number, isRunnin
     saving.value = true
     feedback.value = ''
     try {
-      const config = travelPluginConfig(draft.value, now.value)
+      const config = pluginConfig(draft.value, now.value)
       const result = await postConfig(id, config)
       if (token !== revision)
         return
-      saved.value = travelPluginConfig(result.saved, now.value)
+      saved.value = pluginConfig(result.saved, now.value)
       revert()
       warning.value = result.pending || JSON.stringify(saved.value) !== JSON.stringify(config)
       feedback.value = result.pending

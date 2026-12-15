@@ -186,6 +186,13 @@ function emitRealtimeStatus(ctx: AdminContext, accountId: string, status: any): 
     ctx.io.to(`account:${id}`).emit('status:update', { accountId: id, status });
 }
 
+function emitRealtimeTravelUpdate(ctx: AdminContext, accountId: string, reason: string): void {
+    if (!ctx.io) return;
+    const id = String(accountId || '').trim();
+    if (!id) return;
+    ctx.io.to(`account:${id}`).emit('travel:update', { accountId: id, reason: String(reason || 'travel_update') });
+}
+
 function emitRealtimeLog(ctx: AdminContext, entry: any): void {
     if (!ctx.io) return;
     const payload = (entry && typeof entry === 'object') ? entry : {};
@@ -213,6 +220,7 @@ function emitRealtimeAccountLog(ctx: AdminContext, entry: any): void {
 module.exports = {
     setupSocketIO,
     emitRealtimeStatus,
+    emitRealtimeTravelUpdate,
     emitRealtimeLog,
     emitRealtimeAccountLog,
 };

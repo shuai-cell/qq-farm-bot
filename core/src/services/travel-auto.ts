@@ -51,13 +51,14 @@ function isTraveling(state: any): boolean {
         || number(state?.trip?.remainingSec) > 0;
 }
 
-/** 按旅行加点降序（同分按 id 降序，与配置表里越靠后的狗越高级一致）。 */
+/** 品质始终优先，同品质再比较旅行加点、速度和 id。 */
 export function rankTravelDogs(dogs: any[]): any[] {
     return (Array.isArray(dogs) ? dogs : [])
         .filter(dog => dog && dog.unlocked === true)
         .slice()
         .sort((a: any, b: any) =>
-            number(b.speedBonus) - number(a.speedBonus)
+            number(b.rarity) - number(a.rarity)
+            || number(b.speedBonus) - number(a.speedBonus)
             || number(b.speed) - number(a.speed)
             || number(b.id) - number(a.id));
 }
@@ -102,11 +103,13 @@ function selectTravelDog(dogs: any[], strategy = 'smart', skipDogId = '', joinin
         || (strategy !== 'idle' && allowGuard && dog.guarding === true && canTravel({ ...dog, guarding: false })));
     if (strategy === 'idle') return candidates[0] || null;
     const compareBySpeed = (a: any, b: any) =>
-        number(b.speedBonus) - number(a.speedBonus)
+        number(b.rarity) - number(a.rarity)
+        || number(b.speedBonus) - number(a.speedBonus)
         || number(b.speed) - number(a.speed)
         || number(b.id) - number(a.id);
     candidates.sort((a: any, b: any) => {
-        const sameTier = number(a.speedBonus) === number(b.speedBonus) && number(a.speed) === number(b.speed);
+        const sameTier = number(a.rarity) === number(b.rarity)
+            && number(a.speedBonus) === number(b.speedBonus) && number(a.speed) === number(b.speed);
         if (sameTier && strategy === 'smart' && joining) {
             const companionRank = Number(dogHasCompanionRewardSkill(b)) - Number(dogHasCompanionRewardSkill(a));
             if (companionRank) return companionRank;
@@ -120,19 +123,24 @@ function selectTravelDog(dogs: any[], strategy = 'smart', skipDogId = '', joinin
     return candidates[0] || null;
 }
 
-/** 已解锁的高等级食物优先；库存为 0 时只在允许该货币购买时作为候选。 */
-export function pickTravelFood(state: any, automation: any): any | null {
+/** 不消耗超过出游犬品质的物资；旧调用未传犬或犬品质未知时保留完整候选。 */
+function withinDogTier(item: any, dog?: any): boolean {
+    return number(dog?.rarity) <= 0 || number(item?.rarity) <= number(dog.rarity);
+}
+
+/** 先消耗库存，同库存层按犬品质上限内的最高品质/等级选择；缺货只买金币。 */
+export function pickTravelFood(state: any, automation: any, dog?: any): any | null {
     const foods = (state?.foods || [])
-        .filter((food: any) => food && food.unlocked === true)
+        .filter((food: any) => food && food.unlocked === true && withinDogTier(food, dog))
         .slice()
         .sort((a: any, b: any) => {
             const preferOwnedDiamond = automation?.travel_auto_prefer_owned_diamond_food === true;
             const aOwnedDiamond = preferOwnedDiamond && number(a.owned) > 0 && String(a.shop?.currency_id || a.shop?.currencyId || '') === '1004';
             const bOwnedDiamond = preferOwnedDiamond && number(b.owned) > 0 && String(b.shop?.currency_id || b.shop?.currencyId || '') === '1004';
-            return Number(bOwnedDiamond) - Number(aOwnedDiamond)
+            return number(b.rarity) - number(a.rarity)
                 || number(b.level) - number(a.level)
                 || number(b.unlockLevel) - number(a.unlockLevel)
-                || number(b.rarity) - number(a.rarity)
+                || Number(bOwnedDiamond) - Number(aOwnedDiamond)
                 || number(b.id) - number(a.id);
         });
     const stock = foods.find((food: any) => number(food.owned) > 0);
@@ -142,9 +150,9 @@ export function pickTravelFood(state: any, automation: any): any | null {
 }
 
 /** 玩具只从有库存的里挑，优先稀有度高的；全没库存就返回 null（不带玩具出发）。 */
-export function pickTravelToy(state: any): any | null {
+export function pickTravelToy(state: any, dog?: any): any | null {
     return (state?.toys || [])
-        .filter((toy: any) => toy && number(toy.count) > 0)
+        .filter((toy: any) => toy && number(toy.count) > 0 && withinDogTier(toy, dog))
         .slice()
         .sort((a: any, b: any) => number(b.rarity) - number(a.rarity) || number(b.id) - number(a.id))[0] || null;
 }
@@ -155,7 +163,7 @@ function selectedInviteUids(automation: any): string[] {
     return [...new Set<string>([...accountUids, ...friendUids].filter(isTravelUid))];
 }
 
-/** 邀请窗口每个自动化 tick 最多发送一人；候选必须由用户明确加入 UID 白名单。 */
+/** 邀请窗口内尽快发完明确名单；每次发送后回读，不沿用过时好友状态。 */
 async function sendWindowInvite(automation: any, state: any, deps: any): Promise<void> {
     const { sendTravelInvite, getServerTimeSec, tlog, skip, run, pause, refresh, summary } = deps;
     const invites = state?.invites || {};
@@ -190,50 +198,54 @@ async function sendWindowInvite(automation: any, state: any, deps: any): Promise
     for (const key of autoInviteAttempts.keys()) {
         if (!key.startsWith(`${tripKey}:`)) autoInviteAttempts.delete(key);
     }
-    const rows = new Map((Array.isArray(invites.sent) ? invites.sent : []).map((row: any) => [String(row?.uid || ''), row]));
-    const companionUids = new Set((Array.isArray(invites.companions) ? invites.companions : []).map((row: any) => String(row?.uid || '')));
-    const candidate = targets.find(uid => {
-        const row: any = rows.get(uid);
-        return row && !row.sent && number(row.state) === 1 && !companionUids.has(uid) && !autoInviteAttempts.has(`${tripKey}:${uid}`);
-    });
-    if (!candidate) {
-        skip('invite-no-eligible-target', '邀请窗口内暂无已选且状态可邀请的好友；下轮会重新检查');
-        return;
+    let attempted = false;
+    for (const candidate of targets) {
+        const current = state?.invites || {};
+        const now = number(getServerTimeSec?.()) || number(state?.serverTime);
+        if (String(number(state?.trip?.beginTime)) !== tripKey || !isTraveling(state)
+            || current.sentAvailable !== true || current.inviteOpen !== true
+            || now >= Math.min(number(current.inviteDeadline) || beginTime + 3600, number(state?.trip?.endTime))) break;
+        const row = current.sent?.find((item: any) => String(item?.uid) === candidate);
+        const companion = current.companions?.some((item: any) => String(item?.uid) === candidate);
+        if (!row || row.sent || number(row.state) !== 1 || companion || autoInviteAttempts.has(`${tripKey}:${candidate}`)) continue;
+        attempted = true;
+        // 结果不确定时也不重发同一行程同一 UID；其他候选仍可继续。
+        autoInviteAttempts.add(`${tripKey}:${candidate}`);
+        const result = await run('发送同游邀请', 'send-invite', () => sendTravelInvite(candidate));
+        if (result) {
+            summary.invites++;
+            tlog(`已向「${row.nickname || '已选好友'}」发送同游邀请`, 'success', { action: 'send-invite' });
+        }
+        await pause(STEP_SPACER_MS);
+        try { state = await refresh(); }
+        catch (error: any) {
+            summary.errors++;
+            tlog(`发送同游邀请后状态刷新失败: ${error?.message || error}`, 'error', { action: 'invite-refresh' });
+            return;
+        }
     }
-
-    // 在发送前记一次，网络结果不确定时同一行程也不会重复发给同一 UID。
-    autoInviteAttempts.add(`${tripKey}:${candidate}`);
-    const row: any = rows.get(candidate);
-    const result = await run('发送同游邀请', 'send-invite', () => sendTravelInvite(candidate));
-    if (!result) return;
-    summary.invites++;
-    tlog(`已向「${row.nickname || '已选好友'}」发送同游邀请；邀请窗口内下轮会继续检查其他已选对象`, 'success', { action: 'send-invite' });
-    await pause(STEP_SPACER_MS);
-    try { await refresh(); }
-    catch (error: any) {
-        summary.errors++;
-        tlog(`发送同游邀请后状态刷新失败: ${error?.message || error}`, 'error', { action: 'invite-refresh' });
+    if (!attempted) {
+        skip('invite-no-eligible-target', '邀请窗口内暂无已选且状态可邀请的好友；下轮会重新检查');
     }
 }
 
-/** 收到的邀请没有可靠时间戳，只与同一 UID 的实际出发记录交叉确认。 */
-function findJoinInvite(automation: any, state: any, nowSec: number, food: any): any | null {
-    const mode = automation?.travel_auto_join_mode;
+/** received 的定向 UUID、tripSeq 和倒计时是接邀依据；任何有效收到邀请均优先于单游。 */
+function findJoinInvite(_automation: any, state: any, nowSec: number, _food?: any): any | null {
     const invites = state?.invites;
-    if (mode !== 'faster' && mode !== 'selected') return null;
-    if (invites?.receivedAvailable !== true || invites.sentAvailable !== true) return null;
-    const maxMinutes = Math.min(60, Math.max(1, number(automation.travel_auto_join_max_minutes) || 30));
-    for (const uid of selectedInviteUids(automation)) {
-        const invitation = invites.received?.find((row: any) => row.uid === uid && row.state === 1 && String(row.inviteUuid || row.inviteCode || '').trim());
-        if (!invitation || invitation.remainingSec === 0) continue;
-        const trip = invites.sent?.find((row: any) => row.uid === uid && row.state === 3);
-        const begin = number(trip?.beginTime);
-        const end = number(trip?.endTime);
-        if (begin <= 0 || nowSec < begin || nowSec >= end || nowSec - begin > maxMinutes * 60) continue;
-        if (mode === 'faster' && end - nowSec > number(food?.travelMinutes) * 60) continue;
-        return invitation;
-    }
-    return null;
+    if (invites?.receivedAvailable !== true) return null;
+    return (Array.isArray(invites.received) ? invites.received : []).find((row: any) =>
+        isTravelUid(row?.uid) && number(row.state) === 1 && String(row.inviteUuid || row.inviteCode || '').trim()
+        && /^[1-9]\d*$/.test(String(row.tripSeq || '')) && number(row.remainingSec) > 0
+        && number(row.beginTime) > 0 && number(row.beginTime) <= nowSec && number(row.endTime) > nowSec) || null;
+}
+
+/** 指定好友即将归家时留到下轮；未知/疲劳/无有效时刻不推测，回退普通出游。 */
+function shouldWaitForFriend(automation: any, state: any, nowSec: number): boolean {
+    if (automation?.travel_auto_wait_friend !== true || state?.invites?.sentAvailable !== true) return false;
+    const targets = new Set(selectedInviteUids(automation));
+    return (state.invites.sent || []).some((row: any) => targets.has(String(row?.uid)) && number(row.state) === 3
+        && number(row.beginTime) > 0 && number(row.beginTime) <= nowSec && number(row.endTime) > nowSec
+        && number(row.endTime) - nowSec < 3600);
 }
 
 async function tryUnlockTravelCard(automation: any, state: any, deps: any, ctx: any): Promise<any> {
@@ -418,7 +430,7 @@ async function runTravelAutomation(automation: any, deps: any): Promise<any> {
         }
     }
 
-    if (automation.travel_auto_invite === true) {
+    if (automation.travel_auto_invite === true || automation.travel_auto_wait_friend === true) {
         let canInvite = summary.joined !== true;
         if (summary.trip > 0 && canInvite) {
             // 新出发后必须回读成功，确认本趟 begin/end、名单与窗口；失败绝不沿用旧快照。
@@ -450,13 +462,13 @@ async function startTrip(automation: any, deps: any, initialState: any, ctx: any
         && (ctx.settleClearedThisTick || (!state.settlePending && !state.trip?.settlePending));
     if (!ready()) return;
     const strategy = automation.travel_auto_strategy || 'smart';
-    let food = pickTravelFood(state, automation);
-    if (!food) {
-        skip('no-food', '没有已解锁且可用的旅行食物，跳过出发');
+    const invite = () => findJoinInvite(automation, state, deps.getServerTimeSec());
+    let join = invite();
+    if (!join && shouldWaitForFriend(automation, state, deps.getServerTimeSec())) {
+        summary.waitingFriend = true;
+        skip('wait-friend', '指定好友将在一小时内归家，本轮等待下次检查');
         return;
     }
-    const invite = () => findJoinInvite(automation, state, deps.getServerTimeSec(), food);
-    const join = invite();
     const allowSwap = strategy !== 'idle' && automation.travel_auto_guard_swap === true && state.guardAvailable === true;
     const ranked = rankTravelDogs(state.dogs);
     let dog = selectTravelDog(ranked, strategy, lastTravelDogId, !!join, allowSwap);
@@ -469,6 +481,11 @@ async function startTrip(automation: any, deps: any, initialState: any, ctx: any
     if (!dog) {
         const resting = ranked.find(row => number(row.restRemainingSec) > 0);
         skip('no-dog', resting ? `没有可出游的宠物犬（休息剩余 ${Math.ceil(resting.restRemainingSec / 60)} 分钟）` : '没有可出游或可安全换岗的宠物犬');
+        return;
+    }
+    let food = pickTravelFood(state, automation, dog);
+    if (!food) {
+        skip('no-food', '没有符合出游犬品质且可用的旅行食物，跳过出发');
         return;
     }
     const findDog = (id: string) => state.dogs?.find((row: any) => String(row.id) === String(id));
@@ -528,7 +545,10 @@ async function startTrip(automation: any, deps: any, initialState: any, ctx: any
     }
     // 没有确认出发时不重复提交，也不撤下已经确认在岗的替补。
     if (!ready() || !stocked() || !canTravel(findDog(dog.id)) || !confirmedInvite()) return;
-    const toy = automation.travel_auto_take_toy === false ? null : pickTravelToy(state);
+    // 准备/换岗期间收到新邀请时也优先加入，不把新邀请错过到下轮。
+    if (!join) join = invite();
+    if (!join && shouldWaitForFriend(automation, state, deps.getServerTimeSec())) return;
+    const toy = automation.travel_auto_take_toy === false ? null : pickTravelToy(state, dog);
     const trip = await run(join ? '加入同游行程' : '自动出发', join ? 'join-trip' : 'place-item', () => deps.placeTravelItem({
         foodId: food.id, foodCount: 1, toyId: toy?.id || '', toyCount: toy ? 1 : 0, dogId: dog.id,
         ...(join ? { companionUid: join.uid, inviteUuid: join.inviteUuid || join.inviteCode } : {}),
@@ -619,6 +639,7 @@ module.exports = {
     selectTravelDog,
     canGuardForSwap,
     findJoinInvite,
+    shouldWaitForFriend,
     startTravelTimer,
     isTravelAutomationEnabled,
     rankTravelDogs,

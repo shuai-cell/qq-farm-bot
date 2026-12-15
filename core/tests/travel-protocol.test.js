@@ -44,8 +44,9 @@ async function loadTypes() {
     const types = {};
     for (const name of TYPE_NAMES) types[`Travel${name}`] = root.lookupType(`gamepb.travelpb.${name}`);
     for (const name of [
-        'GetFriendCardCountsRequest', 'GetFriendCardCountsReply', 'ClearNewCardsRequest', 'ClearNewCardsReply',
+        'GetDailyQuotaRequest', 'GetFriendCardCountsRequest', 'GetFriendCardCountsReply', 'ClearNewCardsRequest', 'ClearNewCardsReply',
         'GiftCardRequest', 'GiftCardReply', 'CardBookChangedNotify', 'CardBookRedDotNotify',
+        'GetCardBookReply', 'GetDailyQuotaReply', 'CardGiftReceivedNotify', 'GetCardInboxRequest', 'ClaimCardGiftRequest',
     ]) types[`CardBook${name}`] = root.lookupType(`gamepb.cardbookpb.${name}`);
     // 收回守护宠物用的是 DogService 的类型，key 不加 Travel 前缀
     for (const name of [
@@ -997,18 +998,54 @@ test('ClearNewCards 与 GiftCard 按协议编码并回传剩余赠卡次数', as
         updated_card: { card_id: 1700002, count: 1, field_4: 1797067540, field_6: 90001 },
         give_left: 2,
     });
-    const { service, sent } = buildHarness(types, { ClearNewCards: clear, GiftCard: gift });
+    const cards = pack(types.CardBookGetCardBookReply, { cards: [{ card_id: 1700002, count: 2 }] });
+    const quota = pack(types.CardBookGetDailyQuotaReply, { give_left: 2, ask_left: 1 });
+    const { service, sent } = buildHarness(types, {
+        ClearNewCards: clear, GiftCard: gift, GetCardBook: cards, GetDailyQuota: quota,
+    });
     assert.deepEqual(await service.clearTravelNewCards(undefined, ['1700003']), { cardIds: ['1700003'] });
     const result = await service.giftTravelCard(undefined, '1220537209', '1700002');
     assert.equal(result.giveLeft, 2);
     assert.equal(result.card.id, '1700002');
-    const clearRequest = types.CardBookClearNewCardsRequest.decode(sent[0].body);
+    const clearRequest = types.CardBookClearNewCardsRequest.decode(sent.find(row => row.method === 'ClearNewCards').body);
     assert.deepEqual(clearRequest.card_ids.map(String), ['1700003']);
-    const giftRequest = types.CardBookGiftCardRequest.decode(sent[1].body);
+    const giftRequest = types.CardBookGiftCardRequest.decode(sent.find(row => row.method === 'GiftCard').body);
     assert.match(giftRequest.uuid, /^[0-9a-f-]{36}$/i);
     assert.equal(String(giftRequest.target_uid), '1220537209');
     assert.equal(String(giftRequest.card_id), '1700002');
     const notifyType = types.CardBookCardBookChangedNotify;
     const notify = notifyType.decode(hex(pack(notifyType, { cards: [{ card_id: 1700002, count: 1, field_6: 90001 }] })));
     assert.deepEqual(notify.cards.map(card => String(card.card_id)), ['1700002']);
+});
+
+test('卡册通知只暂存待领取 UUID；ClaimCardGift 用 UUID 并以卡册增量确认', async () => {
+    const types = await loadTypes();
+    const giftId = 'f5b17b66-748f-4855-a033-e0a3079a01c5';
+    let count = 7;
+    const book = () => pack(types.CardBookGetCardBookReply, { cards: [{ card_id: 1700003, count }] });
+    const { service, sent } = buildHarness(types, {
+        GetCardBook: book,
+        ClaimCardGift: () => { count += 1; return ''; },
+        GetCardInbox: '',
+    });
+    const notify = types.CardBookCardGiftReceivedNotify.fromObject({
+        uuid: giftId, sender_uid: '1220537209', card_id: 1700003, created_at: 1797340000,
+        sender_dog_id: 90011, sender_name: '好友', companion_dog_id: 90031,
+    });
+    service.rememberTravelCardGift(notify);
+    const inbox = await service.getTravelCardInbox();
+    assert.equal(inbox.available, false, '通知只代表礼物到达，不冒充已收录');
+    assert.equal(inbox.gifts[0].giftId, giftId);
+    assert.equal(inbox.gifts[0].cardId, '1700003');
+    const result = await service.claimTravelCardGift(undefined, giftId);
+    assert.deepEqual({ ok: result.ok, confirmed: result.confirmed, count: result.card.count }, { ok: true, confirmed: true, count: 8 });
+    const claim = sent.find(row => row.method === 'ClaimCardGift');
+    assert.equal(types.CardBookClaimCardGiftRequest.decode(claim.body).uuid, giftId);
+    await assert.rejects(service.claimTravelCardGift(undefined, giftId), /未在当前通知中确认/);
+});
+
+test('AskCard capability stays absent while the request contract is unverified', async () => {
+    const types = await loadTypes();
+    const { service } = buildHarness(types, replies);
+    assert.equal(typeof service.askTravelCard, 'undefined');
 });

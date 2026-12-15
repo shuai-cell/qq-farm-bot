@@ -16,6 +16,8 @@ const API_CALL_TIMEOUTS_MS: Record<string, number> = {
     // Includes the pre-submit baseline, gateway reply, new-mail wait and mailbox fallback.
     redeemGiftCode: 45000,
     getPetDiary: 90000,
+    getTravelCardInbox: 30000,
+    claimTravelCardGift: 45000,
     operatePetDiary: 180000,
     getPetDiaryRecords: 30000,
     getPetDiaryFriend: 30000,
@@ -63,6 +65,7 @@ interface WorkerManagerOptions {
     deleteAccount: (id: string) => void;
     onStatusSync?: (accountId: string, status: any, accountName?: string) => void;
     onWorkerLog?: (entry: any, accountId: string, accountName?: string) => void;
+    onTravelUpdate?: (accountId: string, reason: string) => void;
 }
 
 function createWorkerManager(options: WorkerManagerOptions) {
@@ -86,6 +89,7 @@ function createWorkerManager(options: WorkerManagerOptions) {
         deleteAccount,
         onStatusSync,
         onWorkerLog,
+        onTravelUpdate,
     } = options;
     const managerScheduler = createScheduler('worker_manager');
     const useThreadRuntime = runtimeMode === 'thread' && !(processRef as any).pkg && typeof WorkerThread === 'function';
@@ -489,6 +493,8 @@ function createWorkerManager(options: WorkerManagerOptions) {
                 { source, disconnectCode: code, reason, phase, connectionId: Number(msg.connectionId) || 0, diagnostics: msg.diagnostics || null },
             );
             stopWorker(accountId);
+        } else if (msg.type === 'travel_update') {
+            if (typeof onTravelUpdate === 'function') onTravelUpdate(accountId, String(msg.reason || 'travel_update'));
         } else if (msg.type === 'api_response') {
             const { id, result, error } = msg;
             managerScheduler.clear(`api_timeout_${accountId}_${id}`);

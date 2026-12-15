@@ -29,7 +29,7 @@ test('真实存储路径按账号保留策略、数组和数字，其他自动�
     try {
         Date.now = () => window.TRAVEL_ACTIVITY_BEGIN_SEC * 1000;
         const raw = { travel_auto_enabled: true, travel_auto_strategy: 'speed', travel_auto_join_max_minutes: 10,
-            travel_auto_join_mode: 'selected', travel_auto_unlock_card_id: '1700001', travel_auto_invite: true,
+            travel_auto_join_mode: 'selected', travel_auto_unlock_card_id: '1700001', travel_auto_invite: true, travel_auto_wait_friend: true,
             travel_auto_invite_account_uids: ['12345', '12345', '错误'], travel_auto_invite_friend_uids: ['12345', '9007199254740993'],
             travel_auto_buy_allow_diamond: true, travel_auto_buy_allow_coupon: true };
         apply(raw);
@@ -38,6 +38,7 @@ test('真实存储路径按账号保留策略、数组和数字，其他自动�
         assert.equal(a.travel_auto_enabled, true);
         assert.equal(a.travel_auto_strategy, 'speed');
         assert.equal(a.travel_auto_join_mode, 'selected');
+        assert.equal(a.travel_auto_wait_friend, true);
         assert.equal(a.travel_auto_join_max_minutes, 10);
         assert.equal(a.travel_auto_unlock_card_id, '1700001');
         assert.equal(a.travel_auto_buy_allow_diamond, false);
@@ -73,4 +74,16 @@ test('非法枚举、非布尔开关及不安全数字 UID 不产生新授权', 
     assert.equal(settings.travel_auto_unlock_card_id, '');
     assert.deepEqual(settings.travel_auto_invite_friend_uids, ['98765']);
     assert.equal('farm' in settings, false);
+});
+
+test('指定好友等待开关默认关闭，仅接受布尔且按活动窗口关闭，旧同游字段保持兼容', () => {
+    assert.equal(window.travelPluginDefaults().travel_auto_wait_friend, false);
+    for (const raw of [true, false, 'true', 1, null]) {
+        const config = window.travelPluginConfig({ travel_auto_wait_friend: raw, travel_auto_join_mode: 'selected', travel_auto_join_max_minutes: 20 }, window.TRAVEL_ACTIVITY_BEGIN_SEC);
+        assert.equal(config.travel_auto_wait_friend, raw === true);
+        assert.equal(config.travel_auto_join_mode, 'selected');
+        assert.equal(config.travel_auto_join_max_minutes, 20);
+    }
+    const expired = window.travelPluginConfig({ travel_auto_wait_friend: true }, window.TRAVEL_ACTIVITY_END_SEC + 1);
+    assert.equal(expired.travel_auto_wait_friend, false);
 });

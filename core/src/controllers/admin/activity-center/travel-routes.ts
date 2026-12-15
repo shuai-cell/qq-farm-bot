@@ -13,6 +13,12 @@ export function mountTravelActivityRoutes({ app, ctx, withAccount, mountGet }: A
     app.get('/api/activity-center/travel/card/holders', withAccount((accountId: string, req: Request) => (
         ctx.provider.getTravelCardHolders(accountId, req.query?.cardId)
     )));
+    app.get('/api/activity-center/travel/card/inbox', withAccount((accountId: string) => (
+        ctx.provider.getTravelCardInbox(accountId)
+    )));
+    app.post('/api/activity-center/travel/card/claim', withAccount((accountId: string, req: Request) => (
+        ctx.provider.claimTravelCardGift(accountId, req.body?.giftId)
+    )));
     app.post('/api/activity-center/travel/card/clear-new', withAccount((accountId: string, req: Request) => (
         ctx.provider.clearTravelNewCards(accountId, req.body?.cardIds)
     )));

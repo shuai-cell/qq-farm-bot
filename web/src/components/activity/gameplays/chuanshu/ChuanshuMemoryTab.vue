@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import type { TravelActivityDto, TravelCardDto, TravelCardHolderDto, TravelCollectionDto, TravelDiaryDto } from '@/stores/travel'
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { travelCardAskBlockReason } from '@/utils/travel-card-actions'
 import { travelAsset } from './assets'
 
 const props = defineProps<{
   activity: TravelActivityDto | null
   /** 好友持卡缓存（cardId → 好友列表），由页面按需拉取 */
   cardHolders?: Record<string, TravelCardHolderDto[]>
+  holderErrors?: Record<string, string>
+  disabled?: boolean
+  cardInbox?: TravelActivityDto['cardInbox']
   pending?: Record<string, boolean>
   /** memory = 明信片册/文创藏品；diary = 拆出来的游历日记页（结构共用，样式不必复制） */
   section?: 'memory' | 'diary'
@@ -14,6 +18,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   'unlock-card': [string]
   'load-holders': [string]
+  'ask-card': [cardId: string, uid: string]
+  'claim-gift': [giftId: string]
 }>()
 
 /** 旅行纪念两个分册：明信片册 / 文创藏品（游戏里就是这两个 tab） */
@@ -27,9 +33,7 @@ const pickedCollection = ref<TravelCollectionDto | null>(null)
 function openCard(card: TravelCardDto) {
   pickedCardId.value = card.id
   pickedCollection.value = null
-  // 每张卡只查一次好友持卡，缓存由 store 持有
-  if (!props.cardHolders?.[card.id])
-    emit('load-holders', card.id)
+  emit('load-holders', card.id)
 }
 function openCollection(item: TravelCollectionDto) {
   pickedCollection.value = item
@@ -116,8 +120,28 @@ const holders = computed<TravelCardHolderDto[]>(() => {
     return []
   return props.cardHolders?.[card.id] ?? []
 })
-const holdersLoading = computed(() => !!props.pending?.cardHolders)
+const holdersLoading = computed(() => !!props.pending?.[`cardHolders:${pickedCardId.value}`])
+const holderError = computed(() => props.holderErrors?.[pickedCardId.value] || '')
+const holdersKnown = computed(() => Array.isArray(props.cardHolders?.[pickedCardId.value]))
 const unlocking = computed(() => !!props.pending?.unlockCard)
+const asking = computed(() => !!props.pending?.askCard)
+function askReason(holder?: TravelCardHolderDto) {
+  return travelCardAskBlockReason(props.activity, pickedCard.value, holder, {
+    disabled: props.disabled,
+    holdersKnown: holdersKnown.value,
+    holdersLoading: holdersLoading.value,
+    holderError: holderError.value,
+    pending: asking.value,
+  })
+}
+function ask(holder: TravelCardHolderDto) {
+  if (pickedCard.value && !askReason(holder))
+    emit('ask-card', pickedCard.value.id, holder.uid)
+}
+watch(() => props.disabled, (disabled, previous) => {
+  if (!disabled && previous && pickedCardId.value)
+    emit('load-holders', pickedCardId.value)
+})
 
 /** 好友头像占位色：按 uid 取一个稳定色，列表里不至于全一个样 */
 const HOLDER_TONES = ['#8a7cb8', '#5f9a86', '#cf8b3f', '#c1605a', '#6a8fb8']
@@ -135,7 +159,8 @@ function holderName(uid: string) {
 }
 
 function canUnlock(card: TravelCardDto) {
-  return !card.owned && card.canExchange && card.cost > 0 && fragmentCount.value >= card.cost
+  return !props.disabled && props.activity?.active && props.activity.cardBookAvailable === true
+    && props.activity.bagAvailable === true && !card.owned && card.canExchange && card.cost > 0 && fragmentCount.value >= card.cost
 }
 function fragPercent(card: TravelCardDto) {
   if (!card.cost)
@@ -247,6 +272,17 @@ function stars(count: number) {
 
     <div v-if="tab === 'cards'" class="memory__body">
     <div class="memory__main">
+      <section v-if="cardInbox?.gifts?.length" class="panel gifts">
+        <header class="panel__head panel__head--tight">
+          <div class="panel__title"><h3>好友赠卡</h3><p>{{ cardInbox.available ? '待处理的赠卡' : '收到通知的赠卡记录；列表可能不完整' }}</p></div>
+          <span class="panel__count">{{ cardInbox.gifts.length }} 张</span>
+        </header>
+        <article v-for="gift in cardInbox.gifts" :key="gift.giftId" class="gift-row">
+          <span class="gift-row__stamp">片</span>
+          <span class="gift-row__info"><b>{{ gift.senderName || `好友 ${String(gift.senderUid).slice(-4)}` }}</b><small>{{ cards.find(card => card.id === gift.cardId)?.name || `明信片 #${gift.cardId}` }}</small></span>
+          <button type="button" class="holders__ask" :disabled="disabled || !activity?.active || activity.cardBookAvailable !== true || activity.cardCapabilities?.claimGift !== true || gift.claimSubmitted || !!props.pending?.[`claimGift:${gift.giftId}`]" :title="gift.claimSubmitted ? '此赠卡已提交领取，等待服务端确认' : activity?.cardCapabilities?.claimGift !== true ? '领取能力尚未确认' : '领取后刷新卡册确认收录'" @click="emit('claim-gift', gift.giftId)">{{ gift.claimSubmitted ? '已提交' : props.pending?.[`claimGift:${gift.giftId}`] ? '领取中…' : '领取' }}</button>
+        </article>
+      </section>
       <section class="panel">
         <header class="panel__head">
           <div class="panel__title">
@@ -447,34 +483,30 @@ function stars(count: number) {
               >
                 {{ unlocking ? '解锁中…' : unlockLabel(pickedCard) }}
               </button>
-              <!-- 索要要选好友后由游戏内发出，抓包还没拿到提交方法，先置灰避免误发 -->
-              <button
-                type="button"
-                class="act act--ghost"
-                disabled
-                :title="quota && quota.askLeft <= 0 ? '今日索要次数已用完' : '索要需在游戏内选择好友，接口尚未抓包'"
-              >
-                索要{{ quota ? `（余 ${quota.askLeft}）` : '' }}
-              </button>
+              <span class="act act--ghost act--locked" :title="askReason()">索要{{ quota ? `（余 ${quota.askLeft}）` : '' }} · {{ askReason() || '选择好友' }}</span>
             </div>
 
             <!-- 好友持卡：谁有这张卡，索要前先看这里 -->
             <div class="holders">
               <div class="holders__head">
                 <span>好友持卡</span>
-                <b v-if="!holdersLoading">{{ holders.length }} 人</b>
+                <b v-if="!holdersLoading && holdersKnown">{{ holders.length }} 人</b>
                 <b v-else>查询中…</b>
+                <button type="button" class="holders__retry" :disabled="disabled || holdersLoading || asking" @click="emit('load-holders', pickedCard.id)">刷新</button>
               </div>
               <ul v-if="holders.length" class="holders__list">
                 <li v-for="row in holders" :key="row.uid" class="holders__row">
                   <span class="holders__avatar" :style="{ background: holderTone(row.uid) }">{{ holderName(row.uid).slice(0, 1) }}</span>
                   <span class="holders__name">{{ holderName(row.uid) }}</span>
                   <span class="holders__count">×{{ row.count }}</span>
+                  <button type="button" class="holders__ask" :disabled="!!askReason(row)" :title="askReason(row) || `向${holderName(row.uid)}索要这张明信片`" @click="ask(row)">{{ asking ? '发送中…' : '索要' }}</button>
                 </li>
               </ul>
-              <p v-else-if="!holdersLoading" class="holders__empty">
+              <p v-if="holderError" class="holders__empty" role="alert">{{ holderError }}</p>
+              <p v-else-if="!holdersLoading && holdersKnown && !holders.length" class="holders__empty">
                 暂时没有好友持有这张明信片
               </p>
+              <p v-if="askReason(holders[0])" class="holders__empty">{{ askReason(holders[0]) }}</p>
             </div>
 
             <p class="sview__quota">
@@ -1330,6 +1362,7 @@ function stars(count: number) {
   opacity: 0.62;
   cursor: not-allowed;
 }
+.act--locked { display: grid; place-items: center; text-align: center; cursor: not-allowed; }
 .holders {
   margin-top: 2px;
   padding: 9px 11px;
@@ -1343,7 +1376,52 @@ function stars(count: number) {
   justify-content: space-between;
   font-size: 11px;
   color: var(--ui-subtle);
+  gap: 8px;
 }
+.holders__head > span { margin-right: auto; }
+.gift-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px dashed color-mix(in srgb, #c9a36a 42%, var(--ui-border));
+}
+.gift-row__stamp {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 40px;
+  flex: none;
+  border: 1px solid #d8bd8a;
+  border-radius: 7px 7px 9px 9px;
+  color: #8b5c2f;
+  background: linear-gradient(150deg, #fff7df, #ecd6a6);
+  box-shadow: inset 0 0 0 3px rgb(255 255 255 / 44%);
+}
+.gift-row__info { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.gift-row__info b,
+.gift-row__info small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gift-row__info b { font-size: 12px; color: var(--ui-ink); }
+.gift-row__info small { font-size: 10.5px; color: var(--ui-muted); }
+.holders__retry,
+.holders__ask {
+  flex: none;
+  padding: 5px 10px;
+  border: 1px solid #d5bd8d;
+  border-radius: 999px;
+  color: #76512d;
+  background: linear-gradient(180deg, #fff8df, #f3dfb2);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.holders__retry:disabled,
+.holders__ask:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+.holders__retry:focus-visible,
+.holders__ask:focus-visible { outline: 2px solid #9a6b32; outline-offset: 2px; }
 .holders__head b {
   font-size: 11.5px;
   color: var(--ui-ink);
@@ -1360,6 +1438,7 @@ function stars(count: number) {
   display: flex;
   align-items: center;
   gap: 7px;
+  padding-block: 4px;
 }
 .holders__avatar {
   display: grid;
@@ -1396,9 +1475,17 @@ function stars(count: number) {
   color: var(--ui-subtle);
 }
 @media (max-width: 640px) {
+  .memory__body { grid-template-columns: minmax(0, 1fr); }
+  .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .panel { padding: 12px; }
+  .card__meta b { overflow-wrap: anywhere; }
+  .sview { padding: 12px; }
+  .sview__card { max-height: calc(100dvh - 24px); }
+  .sview__body { min-height: 0; padding: 16px; }
   .sview__card--card .sview__art {
     width: 100%;
     aspect-ratio: 16 / 10;
+    max-height: 180px;
   }
 }
 

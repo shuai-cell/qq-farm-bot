@@ -53,14 +53,14 @@ const tabs: { label: string, value: TravelPluginTab }[] = [
   { label: '说明', value: 'help' },
 ]
 const strategies = [
-  { label: '智能轮换与同游分工（推荐）', value: 'smart' },
+  { label: '品质优先，同品质智能轮换（推荐）', value: 'smart' },
   { label: '旅行速度优先', value: 'speed' },
   { label: '只派空闲宠物，保留看护', value: 'idle' },
 ]
 const joinModes = [
   { label: '关闭自动接邀', value: 'off' },
-  { label: '仅加入预计不晚于单游归家的行程', value: 'faster' },
-  { label: '优先加入名单内好友的行程', value: 'selected' },
+  { label: '优先加入所有有效邀请（推荐）', value: 'faster' },
+  { label: '仅接受指定名单内好友邀请', value: 'selected' },
 ]
 const inviteModes = [{ label: '关闭自动邀请', value: 'off' }, { label: '邀请指定好友，窗口内持续补邀', value: 'selected' }]
 const targetGroups = [
@@ -87,7 +87,7 @@ const priorityOptions = computed(() => {
   return [...suggested, ...friendOptions.value.filter(row => !suggested.some(item => item.value === row.value))]
 })
 const selectedCount = computed(() => draft.value.travel_auto_invite_account_uids.length + draft.value.travel_auto_invite_friend_uids.length)
-const needsTargets = computed(() => draft.value.travel_auto_invite || (draft.value.travel_auto_start_trip && draft.value.travel_auto_join_mode !== 'off'))
+const needsTargets = computed(() => draft.value.travel_auto_invite || draft.value.travel_auto_wait_friend || (draft.value.travel_auto_start_trip && draft.value.travel_auto_join_mode === 'selected'))
 const canTravel = computed(() => editable.value && draft.value.travel_auto_start_trip)
 const cardOptions = computed(() => {
   const list = [{ value: '', label: '关闭' }]
@@ -138,10 +138,11 @@ const tripLabel = computed(() => {
 const guardHint = '当出游宠物正在农场看护时，优先安排另一只天工或高稀有度的空闲、休息宠物接替。换岗未确认则不派出原看护犬。'
 const rules = [
   ['出行顺序', '先处理回信、归家结算和成长基金，再检查宠物、食物与同游邀请。已有旅程时不会重复出发。'],
-  ['智能轮换', '优先派出可出游的高加成宠物，同档轮换。速度优先按加成排序；只派空闲模式保留当前看护。'],
+  ['品质优先', '先使用最高品质的可出游宠物，仅当该品质全部冷却或不可出游时才降到下一品质；同品质再按策略轮换。高品质宠物优先搭配库存中的高品质食物与玩具。'],
   ['看护换岗', guardHint],
-  ['同游协同', '只处理名单内的旅行 UID，优先账号排在其他好友之前。收到邀请时按对方已出发的分钟数筛选；没有合适邀请时按单游出发。'],
-  ['窗口补邀', '出发后首小时内，每轮最多向一位可邀请的对象发出邀请。暂时旅行或疲劳的好友会在后续轮次重新检查；已有同行者或窗口关闭即停止。'],
+  ['同游协同', '出发前优先接受有效邀请，没有合适邀请再单游。指定名单按同系统优先账号、其他好友的顺序处理；名单限制仅在选择对应模式时生效。'],
+  ['等待指定好友', '邀请必须在本人出发后发送：指定好友空闲时正常出发并立即邀请；好友旅行剩余严格小于 1 小时则等待，剩余等于或超过 1 小时则自行出发并邀请。好友状态读取失败时暂缓出发。'],
+  ['窗口补邀', '单游出发后立即向已配置且可邀请的好友发邀，首小时内继续补邀。已有同行者或邀请窗口关闭即停止。'],
   ['旅行纪念', '只有卡册、背包和成本均已确认，且所选卡片仍未收录时才会尝试兑换。领取或兑换失败后请核对日志。'],
 ]
 useUnsavedEditGuard(dirty)
@@ -252,7 +253,7 @@ async function confirmSync() {
             <h3>同游名单</h3><p>从该账号的旅行好友中选择，或手动输入旅行 UID。优先账号也需要在游戏内是好友；本地账号编号、QQ 号不作为旅行 UID。</p>
           </div>
           <div class="section">
-            <h3>支持范围</h3><p>仅允许核价后的金币采购。背包里的钻石食物无需再次购买。自动收赠卡、代好友同意索要、每日索卡及图册进度领奖尚无已确认的写入接口，插件不会执行这些操作。</p>
+            <h3>旅行纪念</h3><p>仅允许核价后的金币采购，背包钻石食物只消耗现货。好友赠卡到账后同步卡册；手动索卡在「个人 → 宠物旅行 → 旅行纪念」选择持卡好友发出，不自动消耗每日索卡额度。</p>
           </div>
         </template>
         <div v-else-if="!accountId" class="empty">
@@ -286,7 +287,7 @@ async function confirmSync() {
               <TravelOption :model-value="draft.travel_auto_buy_food && draft.travel_auto_buy_allow_gold" :disabled="!canTravel" label="缺货自动买金币食物" hint="无可用库存时，核对金币余额及商品报价后仅买一份。" @update:model-value="value => { draft.travel_auto_buy_food = value; draft.travel_auto_buy_allow_gold = value }" />
               <TravelOption :model-value="false" disabled label="允许自动买钻石食物" hint="当前仅支持金币采购，不会扣除钻石或点券。" />
               <TravelOption v-model="draft.travel_auto_prefer_owned_diamond_food" :disabled="!canTravel" label="优先消耗背包钻石食物" hint="只消耗背包现货，不会购买钻石食物。" />
-              <TravelOption v-model="draft.travel_auto_take_toy" :disabled="!canTravel" label="自动携带高价值玩具" hint="从已有库存中挑选稀有度较高的玩具；无库存时不带玩具。" />
+              <TravelOption v-model="draft.travel_auto_take_toy" :disabled="!canTravel" label="自动携带高品质玩具" hint="高品质宠物优先搭配高品质库存玩具；无库存时不带玩具。" />
             </div>
           </div>
           <div class="section">
@@ -305,6 +306,7 @@ async function confirmSync() {
               <div class="field">
                 <span>接邀最大已出发时长（分钟）</span><NInputNumber v-model:value="draft.travel_auto_join_max_minutes" :min="1" :max="60" :precision="0" :disabled="!canTravel || draft.travel_auto_join_mode === 'off'" button-placement="both" aria-label="接邀最大已出发时长" />
               </div>
+              <TravelOption v-model="draft.travel_auto_wait_friend" :disabled="!canTravel" label="等待指定好友同游" hint="邀请只能在本人出发后发送：好友空闲时正常出发并立即邀请；旅行剩余严格小于 1 小时就等待，等于或超过 1 小时自行出发并邀请。" />
             </div>
             <p v-if="tripError" class="warn">
               {{ tripError }}
@@ -316,7 +318,7 @@ async function confirmSync() {
               好友列表暂不可用。已保存的名单仍保留，本轮不会自动邀请。
             </p>
             <p v-else-if="needsTargets && !selectedCount">
-              仅对名单内好友生效。当前名单为空，不会自动接邀或发邀。
+              当前指定名单为空，指定好友接邀、等待与自动发邀均不会执行；接收所有有效邀请不受名单限制。
             </p>
             <div v-for="group in targetGroups" :key="group.key" class="targets">
               <div class="line">

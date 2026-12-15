@@ -31,6 +31,7 @@ if (isWorkerProcess) {
     const {
         startAdminServer, stopAdminServer,
         emitRealtimeStatus,
+        emitRealtimeTravelUpdate,
         emitRealtimeLog,
         emitRealtimeAccountLog,
     } = require(`${baseDir}/controllers/admin`);
@@ -44,6 +45,7 @@ if (isWorkerProcess) {
         onStatusSync: (accountId: string, status: any) => {
             emitRealtimeStatus(accountId, status);
         },
+        onTravelUpdate: (accountId: string, reason: string) => emitRealtimeTravelUpdate(accountId, reason),
         onLog: (entry: any, accountId?: string) => {
             // 确保日志条目包含 accountId
             if (accountId && entry) {

@@ -56,6 +56,8 @@ export const useStatusStore = defineStore('status', () => {
   const serverWebBuildId = ref('')
   const realtimeLogsEnabled = ref(true)
   const currentRealtimeAccountId = ref('')
+  /** 仅为失效信号，页面重新读取服务端卡册，不把通知当作入册回执。 */
+  const travelUpdate = ref<{ accountId: string, revision: number, reason: string } | null>(null)
   const tokenRef = useStorage('admin_token', '')
 
   const currentAccountConnected = computed(() => {
@@ -109,6 +111,13 @@ export const useStatusStore = defineStore('status', () => {
     if (!realtimeLogsEnabled.value)
       return
     pushRealtimeLog(payload)
+  }
+
+  function handleTravelUpdate(payload: any) {
+    const accountId = String(payload?.accountId || '')
+    if (!accountId || accountId !== currentRealtimeAccountId.value)
+      return
+    travelUpdate.value = { accountId, revision: (travelUpdate.value?.revision || 0) + 1, reason: String(payload?.reason || '') }
   }
 
   function handleRealtimeLogsSnapshot(payload: any) {
@@ -197,6 +206,7 @@ export const useStatusStore = defineStore('status', () => {
     })
 
     socket.on('status:update', handleRealtimeStatus)
+    socket.on('travel:update', handleTravelUpdate)
     socket.on('log:new', handleRealtimeLog)
     socket.on('logs:snapshot', handleRealtimeLogsSnapshot)
     ;(socket.io as any)?.on?.('reconnect_attempt', handleReconnectAttempt)
@@ -212,6 +222,7 @@ export const useStatusStore = defineStore('status', () => {
       status.value = null
       loading.value = false
       error.value = ''
+      travelUpdate.value = null
     }
     if (!tokenRef.value)
       return
@@ -244,6 +255,7 @@ export const useStatusStore = defineStore('status', () => {
     socket.off('disconnect')
     socket.off('connect_error')
     socket.off('status:update', handleRealtimeStatus)
+    socket.off('travel:update', handleTravelUpdate)
     socket.off('log:new', handleRealtimeLog)
     socket.off('logs:snapshot', handleRealtimeLogsSnapshot)
     ;(socket.io as any)?.off?.('reconnect_attempt', handleReconnectAttempt)
@@ -372,6 +384,7 @@ export const useStatusStore = defineStore('status', () => {
     realtimeReconnectCount,
     serverWebBuildId,
     currentAccountConnected,
+    travelUpdate,
     realtimeLogsEnabled,
     fetchStatus,
     fetchDiamond,

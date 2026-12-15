@@ -103,6 +103,30 @@ function createTravelService(deps: any) {
 
     // 每个账号 Worker 只记最近一程；清红点、犬列表重排均不影响去重。
     let lastClaimedKey = '';
+    // 仅保存本 Worker 实际收到的收件箱通知；不把通知计入卡册数量。
+    const pendingCardGifts = new Map<string, any>();
+    const giftIdValid = (value: unknown): value is string => typeof value === 'string'
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+    function rememberTravelCardGift(row: any) {
+        const giftId = row?.uuid;
+        const cardId = str(row?.card_id);
+        if (!giftIdValid(giftId) || !cardById.has(cardId)) return;
+        if (pendingCardGifts.has(giftId)) return;
+        if (pendingCardGifts.size >= 100) pendingCardGifts.delete(pendingCardGifts.keys().next().value!);
+        pendingCardGifts.set(giftId, {
+            giftId, cardId, senderUid: str(row.sender_uid), senderName: String(row.sender_name || ''),
+            createdAt: num(row.created_at), senderDogId: str(row.sender_dog_id),
+            companionDogId: str(row.companion_dog_id), claimSubmitted: false,
+        });
+    }
+
+    function cardRecordDto(row: any) {
+        return row ? {
+            id: str(row.card_id), count: num(row.count), isNew: num(row.is_new) === 1,
+            obtainedAt: num(row.field_4), ownDogId: str(row.own_dog_id),
+            companionDogId: str(row.companion_dog_id),
+        } : null;
+    }
     function settleKey(data: any): string {
         const rests = (data?.trip?.owned_dogs || []).filter((dog: any) => num(dog.state) > 0)
             .map((dog: any) => `${str(dog.dog_id)}:${str(dog.state)}`).sort();
@@ -336,7 +360,7 @@ function createTravelService(deps: any) {
         }
     }
 
-    function cardDto(cardId: string, owned: Set<string>) {
+    function cardDto(cardId: string, owned: Set<string>, records: Map<string, any> = new Map()) {
         const id = String(cardId);
         const card = cardById.get(id);
         return {
@@ -353,6 +377,8 @@ function createTravelService(deps: any) {
             canExchange: card?.canExchange !== false,
             city: (cardCityNames.get(id) || []).join('、'),
             owned: owned.has(id),
+            count: records.get(id)?.count ?? (owned.has(id) ? 1 : 0),
+            isNew: records.get(id)?.isNew === true,
             // 卡图来自 extraRes 的 petTravelCards/img_petTravelCard_<n>（n = ItemInfo type37 下标），
             // 前端按 /activity/travel/petTravelCards/<image>.png 取图。
             image: String(card?.image || ''),
@@ -472,8 +498,8 @@ function createTravelService(deps: any) {
     }
 
     /** 图鉴奖励仅展示达成门槛；服务端领奖状态尚未捕获。 */
-    function collectionDto(data: any, owned: Set<string>) {
-        const cards = uniqueCardIds.map(id => cardDto(id, owned));
+    function collectionDto(data: any, owned: Set<string>, records: Map<string, any>) {
+        const cards = uniqueCardIds.map(id => cardDto(id, owned, records));
         const ownedCount = cards.filter(card => card.owned).length;
         const rewards = (catalog.collection_rewards || []).map((row: any) => ({
             target: Number(row.target),
@@ -483,8 +509,8 @@ function createTravelService(deps: any) {
         return { total: cards.length, owned: ownedCount, cards, rewards };
     }
 
-    function cityDto(city: any, owned: Set<string>) {
-        const cards = (city.card_list || []).map((id: any) => cardDto(String(id), owned));
+    function cityDto(city: any, owned: Set<string>, records: Map<string, any>) {
+        const cards = (city.card_list || []).map((id: any) => cardDto(String(id), owned, records));
         const name = String(city.name || '');
         return {
             id: str(city.city_id),
@@ -583,15 +609,17 @@ function createTravelService(deps: any) {
     }
 
     async function getTravelActivity() {
-        const [data, bag, guard, cardQuota, diaryResult, bookOwned, map] = await Promise.all([
-            readInfo(), readBagItems(), readGuardDogId(), readCardQuota(), readDiaries(), readCardBookOwned(), readTravelMapData(),
+        const [data, bag, guard, cardQuota, diaryResult, bookCards, map] = await Promise.all([
+            readInfo(), readBagItems(), readGuardDogId(), readCardQuota(), readDiaries(), readCardBookCards(), readTravelMapData(),
         ]);
         // 背包与卡册取并集：卡册是权威来源，背包对已落袋的道具再做一层兜底。
         const bagItems = bag ?? [];
         const guardDogId = guard ?? '';
         const owned = ownedCardIds(bagItems);
-        for (const id of bookOwned ?? [])
-            owned.add(id);
+        const records = new Map<string, any>((bookCards || []).map((row: any) => [str(row.card_id), cardRecordDto(row)]));
+        for (const row of bookCards ?? []) {
+            if (num(row.count) > 0) owned.add(str(row.card_id));
+        }
         const counts = countById(bagItems);
         const invites = await readInvites();
         const now = getServerTimeSec();
@@ -639,13 +667,15 @@ function createTravelService(deps: any) {
             endTime: ACTIVITY_END,
             active: isTravelActivityActive(now),
             bagAvailable: bag !== null,
-            cardBookAvailable: bookOwned !== null,
+            cardBookAvailable: bookCards !== null,
+            cardCapabilities: { askCard: false, claimGift: true },
+            cardInbox: { available: false, gifts: [...pendingCardGifts.values()], protocolSupported: false },
             guardAvailable: guard !== null,
             warnings: [
                 bag === null && '背包暂不可用',
                 diaryResult === null && '游历日记读取失败',
                 map === null && '游历地图读取失败，暂按日记和卡册显示',
-                bookOwned === null && '卡册读取失败，未确认持卡状态',
+                bookCards === null && '卡册读取失败，未确认持卡状态',
                 guard === null && '看护状态读取失败',
                 !invites.sentAvailable && '同游好友读取失败',
                 !invites.receivedAvailable && '收到的邀请读取失败',
@@ -719,7 +749,7 @@ function createTravelService(deps: any) {
                 desc: String(toy.desc || ''),
             })),
             cities: (catalog.cities || []).map((city: any) => {
-                const dto = cityDto(city, owned);
+                const dto = cityDto(city, owned, records);
                 const mapCity = map?.find((row: any) => row.id === dto.id);
                 return {
                     ...dto,
@@ -734,7 +764,7 @@ function createTravelService(deps: any) {
             initialItemsPending: (data?.field_10?.items || []).length > 0,
             /** 游历日记：界面上是「日记」本子，条目按时间倒序 */
             diaries,
-            collection: collectionDto(data, owned),
+            collection: collectionDto(data, owned, records),
             /**
              * 宠物寄回来的信（TravelData.field 9）。抓包一例：
              * {state:1, letter_id:5, created_at, rewards:[1005×20], dog_id:90003, begin_time}
@@ -1050,6 +1080,7 @@ function createTravelService(deps: any) {
         const replyType = types.CardBookClearNewCardsReply;
         if (!type || !replyType) fail('协议类型缺失: ClearNewCards', 'TRAVEL_PROTO_MISSING');
         return serializeMutation(async () => {
+            requireActive();
             const request = type.encode(type.fromObject({ card_ids: cardIds.map(Number) })).finish();
             const { body, meta } = await sendMsgAsync(CARD_BOOK_SERVICE, 'ClearNewCards', Buffer.from(request));
             if (Number(meta?.error_code ?? 0) !== 0) fail(String(meta?.error_message || '清除新卡标记失败'), 'TRAVEL_REJECTED');
@@ -1066,8 +1097,15 @@ function createTravelService(deps: any) {
         const replyType = types.CardBookGiftCardReply;
         if (!type || !replyType) fail('协议类型缺失: GiftCard', 'TRAVEL_PROTO_MISSING');
         return serializeMutation(async () => {
+            requireActive();
+            const [quota, cards] = await Promise.all([readCardQuota(), readCardBookCards()]);
+            if (!quota || !cards) fail('卡册或配额读取失败', 'TRAVEL_UNAVAILABLE');
+            if (quota.giveLeft <= 0) fail('今日赠卡次数已用完', 'TRAVEL_CARD_QUOTA_EMPTY');
+            if (!cards.some((row: any) => str(row.card_id) === cardId && num(row.count) > 0))
+                fail('当前未持有该明信片', 'TRAVEL_CARD_NOT_OWNED');
+            requireActive();
             const request = type.encode(type.fromObject({
-                uuid: crypto.randomUUID(), target_uid: Number(targetUid), card_id: Number(cardId),
+                uuid: crypto.randomUUID(), target_uid: targetUid, card_id: cardId,
             })).finish();
             const { body, meta } = await sendMsgAsync(CARD_BOOK_SERVICE, 'GiftCard', Buffer.from(request));
             if (Number(meta?.error_code ?? 0) !== 0) fail(String(meta?.error_message || '赠卡失败'), 'TRAVEL_REJECTED');
@@ -1083,6 +1121,46 @@ function createTravelService(deps: any) {
                 } : null,
                 giveLeft: num(reply.give_left) || 0,
             };
+        });
+    }
+
+    async function getTravelCardInbox() {
+        const type = types.CardBookGetCardInboxRequest;
+        if (!type) fail('协议类型缺失: GetCardInbox', 'TRAVEL_PROTO_MISSING');
+        const { body, meta } = await sendMsgAsync(CARD_BOOK_SERVICE, 'GetCardInbox', Buffer.from(type.encode(type.fromObject({})).finish()));
+        if (Number(meta?.error_code ?? 0) !== 0) fail('卡片收件箱读取失败', 'TRAVEL_REJECTED');
+        // 空回复可确认空箱；非空 wrapper 无确证，仅展示实际收到的通知并标记不完整。
+        const empty = !body?.length;
+        // 空响应仅表示当前未检测到未解析的邮件体；通知缓存优先保留直到 Claim 的
+        // GetCardBook read-after-write 确认，不能因一次空列表读取丢失可领取 UUID。
+        return {
+            available: empty && pendingCardGifts.size === 0,
+            protocolSupported: empty,
+            gifts: [...pendingCardGifts.values()],
+        };
+    }
+
+    async function claimTravelCardGift(giftId: unknown) {
+        if (!giftIdValid(giftId)) fail('赠卡礼物 id 无效', 'TRAVEL_INPUT_INVALID');
+        const normalizedGiftId = giftId as string;
+        return serializeMutation(async () => {
+            requireActive();
+            const gift = pendingCardGifts.get(normalizedGiftId);
+            if (!gift || gift.claimSubmitted) fail('礼物未在当前通知中确认或已提交领取，请刷新', 'TRAVEL_CARD_GIFT_UNKNOWN');
+            const before = await readCardBookCards();
+            if (!before) fail('卡册读取失败，暂未领取', 'TRAVEL_UNAVAILABLE');
+            const type = types.CardBookClaimCardGiftRequest;
+            if (!type) fail('协议类型缺失: ClaimCardGift', 'TRAVEL_PROTO_MISSING');
+            requireActive();
+            const { meta } = await sendMsgAsync(CARD_BOOK_SERVICE, 'ClaimCardGift', Buffer.from(type.encode(type.fromObject({ uuid: normalizedGiftId })).finish()));
+            if (Number(meta?.error_code ?? 0) !== 0) fail(String(meta?.error_message || '收取赠卡失败'), 'TRAVEL_REJECTED');
+            gift.claimSubmitted = true;
+            const after = await readCardBookCards();
+            const card = after?.find((row: any) => str(row.card_id) === gift.cardId);
+            const beforeCount = num(before.find((row: any) => str(row.card_id) === gift.cardId)?.count);
+            const confirmed = !!card && num(card.count) > beforeCount;
+            if (confirmed) pendingCardGifts.delete(normalizedGiftId);
+            return { ok: true, giftId: normalizedGiftId, cardId: gift.cardId, confirmed, card: cardRecordDto(card) };
         });
     }
 
@@ -1427,6 +1505,9 @@ function createTravelService(deps: any) {
         getTravelCardHolders: (cardId: unknown) => readFriendCardCounts(cardId),
         clearTravelNewCards: (_accountId: any, cardIds: unknown) => clearNewCards(cardIds),
         giftTravelCard: (_accountId: any, targetUid: unknown, cardId: unknown) => giftCard(targetUid, cardId),
+        getTravelCardInbox,
+        claimTravelCardGift: (_accountId: any, giftId: unknown) => claimTravelCardGift(giftId),
+        rememberTravelCardGift,
         withdrawTravelDog: (_accountId: any) => withdrawGuardDog(),
         deployTravelDog: (_accountId: any, dogId: unknown) => deployGuardDog(dogId),
         getTravelMap: () => getTravelMap(),

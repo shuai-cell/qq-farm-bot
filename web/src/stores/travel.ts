@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import api from '@/api'
+import { travelCardAskBlockReason } from '@/utils/travel-card-actions'
 import { useToastStore } from './toast'
 
 /** 川蜀纪行（宠物旅行）前端状态：独立 store，不复用活动中心快照，避免污染既有活动。 */
@@ -66,6 +67,17 @@ export interface TravelCardHolderDto {
   uid: string
   count: number
   owned?: boolean
+}
+
+export interface TravelCardGiftDto {
+  giftId: string
+  cardId: string
+  senderUid: string
+  senderName: string
+  createdAt: number
+  senderDogId?: string
+  companionDogId?: string
+  claimSubmitted: boolean
 }
 
 export interface TravelTripDto {
@@ -275,6 +287,10 @@ export interface TravelActivityDto {
   }
   /** 每日赠送 / 索要剩余次数（GetDailyQuota）；卡册服务不可用时为 null */
   cardQuota: { giveLeft: number, askLeft: number } | null
+  /** 仅服务端确认可写协议后开放；缺失时保持只读。 */
+  cardCapabilities?: { askCard: boolean, claimGift?: boolean }
+  /** available=false 时只保留收到通知的已知赠卡，不视为完整收件箱。 */
+  cardInbox?: { available: boolean, protocolSupported: boolean, gifts: TravelCardGiftDto[] }
   /** 钱包余额：1001 金币 / 1004 钻石 / 1005 金豆豆 */
   wallet: { gold: number, diamond: number, goldBean: number }
   trip: TravelTripDto
@@ -387,8 +403,12 @@ export const useTravelStore = defineStore('travel', () => {
   const letterLog = ref<TravelLetterLogDto[]>([])
   /** 好友持卡：按 cardId 缓存在前端，索要面板打开时查一次 */
   const cardHolders = ref<Record<string, TravelCardHolderDto[]>>({})
+  const cardHolderErrors = ref<Record<string, string>>({})
   let sequence = 0
   let travelAccount = ''
+  let accountRevision = 0
+  let holderSequence = 0
+  let loadController = new AbortController()
   let passSequence = 0
 
   const LETTER_LOG_LIMIT = 30
@@ -424,18 +444,40 @@ export const useTravelStore = defineStore('travel', () => {
     pending.value = { ...pending.value, [key]: value }
   }
 
+  /** 选择账号与发起请求分开：面板隐藏时也能立刻隔离旧账号回包。 */
+  function selectAccount(accountId: string) {
+    const id = String(accountId || '').trim()
+    if (travelAccount === id)
+      return
+    travelAccount = id
+    accountRevision++
+    sequence++
+    holderSequence++
+    loadController.abort()
+    activity.value = null
+    loadedAccountId.value = ''
+    loading.value = false
+    error.value = ''
+    pending.value = {}
+    letterLog.value = []
+    cardHolders.value = {}
+    cardHolderErrors.value = {}
+  }
+
+  function cancelLoad() {
+    sequence++
+    loadController.abort()
+    loading.value = false
+  }
+
   async function load(accountId: string, force = false) {
     const id = String(accountId || '').trim()
+    selectAccount(id)
     if (!force && loadedAccountId.value === id && activity.value)
       return true
     const version = ++sequence
-    if (travelAccount !== id) {
-      travelAccount = id
-      activity.value = null
-      loadedAccountId.value = ''
-      letterLog.value = []
-      cardHolders.value = {}
-    }
+    loadController.abort()
+    loadController = new AbortController()
     loading.value = !!id
     error.value = ''
     if (!id)
@@ -445,10 +487,14 @@ export const useTravelStore = defineStore('travel', () => {
         headers: { 'x-account-id': id },
         timeout: 90000,
         skipErrorToast: true,
+        signal: loadController.signal,
       } as any)
       if (version !== sequence)
         return false
       activity.value = payload<TravelActivityDto>(response)
+      holderSequence++
+      cardHolders.value = {}
+      cardHolderErrors.value = {}
       loadedAccountId.value = id
       letterLog.value = readLetterLog(id)
       return true
@@ -502,20 +548,24 @@ export const useTravelStore = defineStore('travel', () => {
       return null
     mark(key, true)
     const account = travelAccount
+    const revision = accountRevision
     try {
       const result = await request()
-      if (account === travelAccount)
+      if (account === travelAccount && revision === accountRevision)
         await reload()
-      return result
+      return revision === accountRevision ? result : null
     }
     catch (mutationError) {
       // 失败原因直接走 toast，描述清楚即可，不在页面里留常驻红条
-      toast.error(failMessage(mutationError))
-      onError?.(mutationError)
+      if (revision === accountRevision) {
+        toast.error(failMessage(mutationError))
+        onError?.(mutationError)
+      }
       return null
     }
     finally {
-      mark(key, false)
+      if (revision === accountRevision)
+        mark(key, false)
     }
   }
 
@@ -725,24 +775,87 @@ export const useTravelStore = defineStore('travel', () => {
   /** 好友持卡数量（只读查询，不消耗索要次数） */
   function loadCardHolders(accountId: string, cardId: string) {
     const id = String(accountId || '')
-    if (!id || id !== travelAccount)
-      return Promise.resolve([])
+    if (!id || id !== travelAccount || !activity.value?.active || loading.value || error.value)
+      return Promise.resolve(null)
     const key = String(cardId || '')
-    if (!key)
-      return Promise.resolve([])
-    return mutate('cardHolders', async () => {
+    if (!key || pending.value[`cardHolders:${key}`])
+      return Promise.resolve(null)
+    const revision = accountRevision
+    const token = ++holderSequence
+    cardHolderErrors.value = { ...cardHolderErrors.value, [key]: '' }
+    // 同一张卡重读时旧缓存不能继续作为写入前置条件。
+    const cache = { ...cardHolders.value }
+    delete cache[key]
+    cardHolders.value = cache
+    return mutate(`cardHolders:${key}`, async () => {
       const response = await api.get('/api/activity-center/travel/card/holders', {
         params: { cardId: key },
         headers: { 'x-account-id': id },
         skipErrorToast: true,
       } as any)
       const data = payload<{ selfCount: number, holders: TravelCardHolderDto[] }>(response)
-      const rows = data?.holders || []
-      if (id !== travelAccount)
-        return []
+      if (!Array.isArray(data?.holders))
+        throw new Error('好友持卡列表读取失败，请重试')
+      const rows = data.holders
+      if (revision !== accountRevision || token !== holderSequence)
+        return null
       cardHolders.value = { ...cardHolders.value, [key]: rows }
       return rows
-    }, async () => {})
+    }, async () => {}, (err) => {
+      if (revision === accountRevision && token === holderSequence)
+        cardHolderErrors.value = { ...cardHolderErrors.value, [key]: failMessage(err) }
+    })
+  }
+
+  /** 索卡只使用已确认的名单、额度与写入能力，不乐观扣次数或伪造收录状态。 */
+  function askCard(accountId: string, cardId: string, uid: string) {
+    const id = String(accountId || '').trim()
+    const card = activity.value?.collection.cards.find(row => row.id === cardId)
+    const holder = cardHolders.value[cardId]?.find(row => row.uid === uid)
+    if (!id || id !== travelAccount || loadedAccountId.value !== id || travelCardAskBlockReason(activity.value, card || null, holder, {
+      disabled: loading.value || !!error.value,
+      holdersKnown: Array.isArray(cardHolders.value[cardId]),
+      holdersLoading: pending.value[`cardHolders:${cardId}`],
+      holderError: cardHolderErrors.value[cardId],
+      pending: pending.value.askCard,
+    }))
+      return Promise.resolve(null)
+    const revision = accountRevision
+    return mutate('askCard', async () => {
+      const response = await api.post('/api/activity-center/travel/card/ask', { cardId, uid }, {
+        headers: { 'x-account-id': id }, skipErrorToast: true,
+      } as any)
+      const result = payload<{ ok: boolean, cardId: string, uid: string }>(response)
+      if (revision === accountRevision)
+        toast.success('索卡请求已发出，等待好友赠送')
+      return result
+    }, () => load(id, true), () => {
+      if (revision === accountRevision) {
+        activity.value!.cardQuota = null
+        void load(id, true)
+      }
+    })
+  }
+
+  /** 手动领取好友赠卡；claimSubmitted 用于避免重复提交，以新快照确认入册状态。 */
+  function claimCardGift(accountId: string, giftId: string) {
+    const id = String(accountId || '').trim()
+    const gift = activity.value?.cardInbox?.gifts.find(row => row.giftId === giftId)
+    if (!id || id !== travelAccount || loadedAccountId.value !== id || loading.value || error.value
+      || !activity.value?.active || activity.value.cardBookAvailable !== true
+      || activity.value.cardCapabilities?.claimGift !== true || !gift || gift.claimSubmitted
+      || !gift.giftId || pending.value[`claimGift:${gift.giftId}`])
+      return Promise.resolve(null)
+    return mutate(`claimGift:${gift.giftId}`, async () => {
+      const response = await api.post('/api/activity-center/travel/card/claim', { giftId: gift.giftId }, {
+        headers: { 'x-account-id': id }, skipErrorToast: true,
+      } as any)
+      const result = payload<{ ok: true, giftId: string, cardId: string, confirmed: boolean, card: unknown | null }>(response)
+      toast.success(result.confirmed ? '赠卡已确认收录，卡册已刷新' : '已提交领取，卡册尚未确认；不会重复提交')
+      return result
+    }, () => load(id, true), () => {
+      void load(id, true)
+    })
   }
 
   /**
@@ -804,10 +917,13 @@ export const useTravelStore = defineStore('travel', () => {
     letterLog,
     /** 好友持卡缓存（cardId → 好友列表） */
     cardHolders,
+    cardHolderErrors,
     tripRunning,
     settlePending,
     claimableCount,
     load,
+    selectAccount,
+    cancelLoad,
     loadPass,
     clearReminders,
     place,
@@ -819,6 +935,8 @@ export const useTravelStore = defineStore('travel', () => {
     buyFood,
     unlockCard,
     loadCardHolders,
+    askCard,
+    claimCardGift,
     withdrawGuardDog,
     deployGuardDog,
   }

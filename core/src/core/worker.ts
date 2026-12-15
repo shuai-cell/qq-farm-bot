@@ -108,6 +108,8 @@ setRecordGoldExpHook((gold: number, exp: number) => {
 
 let isRunning: boolean = false;
 let loginReady: boolean = false;
+let onTravelCardGiftReceived: ((gift: any) => void) | null = null;
+let onTravelCardBookChanged: ((payload: any) => void) | null = null;
 let appliedConfigRevision: number = 0;
 let unifiedSchedulerRunning: boolean = false;
 let unifiedTickGeneration: number | null = null;
@@ -760,6 +762,19 @@ async function startBot(config: any): Promise<void> {
         networkEvents.off('ranchMarketVisitChanged', onRanchMarketVisitChanged);
         networkEvents.on('ranchMarketVisitChanged', onRanchMarketVisitChanged);
 
+        if (onTravelCardGiftReceived) networkEvents.off('cardGiftReceived', onTravelCardGiftReceived);
+        onTravelCardGiftReceived = (gift: any) => {
+            try {
+                const { rememberTravelCardGift } = require('../services/activity-center');
+                rememberTravelCardGift(gift);
+            } catch {}
+            sendToMaster({ type: 'travel_update', reason: 'card_gift_received' });
+        };
+        networkEvents.on('cardGiftReceived', onTravelCardGiftReceived);
+        if (onTravelCardBookChanged) networkEvents.off('cardBookChanged', onTravelCardBookChanged);
+        onTravelCardBookChanged = () => sendToMaster({ type: 'travel_update', reason: 'card_book_changed' });
+        networkEvents.on('cardBookChanged', onTravelCardBookChanged);
+
         if (onDogSkillGiftPending) {
             networkEvents.off('dogSkillGiftPending', onDogSkillGiftPending);
         }
@@ -854,6 +869,8 @@ function detachRuntimeListeners(): void {
     networkEvents.off('ranchMarketVisitChanged', onRanchMarketVisitChanged);
     networkEvents.off('ranchBookReward', onRanchBookReward);
     networkEvents.off('ranchFacilitiesChanged', onRanchFacilitiesChanged);
+    if (onTravelCardGiftReceived) networkEvents.off('cardGiftReceived', onTravelCardGiftReceived);
+    if (onTravelCardBookChanged) networkEvents.off('cardBookChanged', onTravelCardBookChanged);
     if (onDogSkillGiftPending) {
         networkEvents.off('dogSkillGiftPending', onDogSkillGiftPending);
         onDogSkillGiftPending = null;
@@ -1149,11 +1166,20 @@ async function handleApiCall(msg: any): Promise<void> {
                 case 'getTravelCardHolders':
                     result = await require('../services/activity-center').getTravelCardHolders(args[0]);
                     break;
+                case 'getTravelCardInbox':
+                    result = await require('../services/activity-center').getTravelCardInbox();
+                    break;
+                case 'claimTravelCardGift':
+                    result = await require('../services/activity-center').claimTravelCardGift(undefined, args[0]);
+                    sendToMaster({ type: 'travel_update', reason: 'card_gift_claimed' });
+                    break;
                 case 'clearTravelNewCards':
                     result = await require('../services/activity-center').clearTravelNewCards(undefined, args[0]);
+                    sendToMaster({ type: 'travel_update', reason: 'card_new_cleared' });
                     break;
                 case 'giftTravelCard':
                     result = await require('../services/activity-center').giftTravelCard(undefined, args[0], args[1]);
+                    sendToMaster({ type: 'travel_update', reason: 'card_gift_sent' });
                     break;
                 case 'markTravelRedDots':
                     result = await require('../services/activity-center').markTravelRedDots(args[0]);

@@ -18,6 +18,7 @@ export const TRAVEL_AUTOMATION_DEFAULTS = {
     travel_auto_buy_allow_diamond: false,
     travel_auto_guard_swap: true,
     travel_auto_invite: false,
+    travel_auto_wait_friend: false,
     travel_auto_prefer_owned_diamond_food: true,
     travel_auto_take_toy: true,
 };

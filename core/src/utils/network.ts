@@ -730,6 +730,19 @@ function handleNotify(msg: any): void {
             return;
         }
 
+        // 卡册通知只表示待领取或卡册快照变化；赠卡通知不代表已入册。
+        if (type.includes('CardGiftReceivedNotify')) {
+            try {
+                const notify = types.CardBookCardGiftReceivedNotify.decode(eventBody);
+                networkEvents.emit('cardGiftReceived', notify);
+            } catch {}
+            return;
+        }
+        if (type.includes('CardBookChangedNotify') || type.includes('CardBookRedDotNotify')) {
+            networkEvents.emit('cardBookChanged', { type });
+            return;
+        }
+
         // 物品变化通知
         if (type.includes('ItemNotify')) {
             try {
