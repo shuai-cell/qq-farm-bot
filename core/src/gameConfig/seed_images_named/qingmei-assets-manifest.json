@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-19",
+  "source": {
+    "package": "1112386029_3_9905aed7852e943510d7f121ec9ae3ec",
+    "settingsFile": "src/settings.5eb48.json",
+    "settingsSha256": "6bdb58be330d74ed345854511e9020fb4239a9c7e9b10c1c1c1506412541ed9c",
+    "server": "https://cdn-resource.nqf.qq.com/release/",
+    "bundles": {
+      "mainscene": "75c03",
+      "plant": "36523"
+    },
+    "manifestUrl": "https://cdn-resource.nqf.qq.com/release/remote/mainscene/config.75c03.json"
+  },
+  "configuration": [
+    {
+      "table": "ItemInfo",
+      "before": 1279,
+      "after": 1281,
+      "addedIds": [20017, 40017],
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/mainscene/import/d7/d70ed409-abde-4a1b-899e-1c90acb27896.0a2a3.json",
+      "sha256": "1954c25954475329e5c71accbfeba75042636d5eef1a6695fee29bb710ef0961",
+      "hashFormat": "decoded-json-file"
+    },
+    {
+      "table": "Plant",
+      "before": 346,
+      "after": 347,
+      "addedIds": [1020017],
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/mainscene/import/c0/c0489871-3617-4356-bd68-6d9b8eec5abe.4f7d8.json",
+      "sha256": "c82a2654f9b206145732ba48907dcf3ddbb004676107a33f1bab9a2e31e261be",
+      "hashFormat": "decoded-json-file"
+    },
+    {
+      "table": "Illustrated",
+      "before": 352,
+      "after": 353,
+      "addedIds": [4001701],
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/mainscene/import/f3/f3374d6b-e538-4a80-a829-801ccb129bc7.23379.json",
+      "sha256": "8f65051f123ba3b0aa03fd066e545793f7c0ba40cd5a4c191e90763f1ac5cf10",
+      "hashFormat": "decoded-json-file"
+    }
+  ],
+  "records": [
+    {
+      "kind": "ItemInfo",
+      "outputId": 20017,
+      "name": "黑布林种子",
+      "file": "seed_images/20017.png",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/plant/native/9e/9e9e8461-9bf0-4894-b914-219ee3098f22.36882.png",
+      "sha256": "b07c74b134426636d4bbecb6e88c6e246134e9ccb434bb31aedb67b6dee7c174",
+      "width": 100,
+      "height": 100,
+      "mapping": {
+        "mode": "asset",
+        "field": "asset_name",
+        "value": "Crop_17",
+        "manifestPath": "model/v4/Crop_17_Seed"
+      },
+      "declaringBundle": "plant",
+      "declaringBundleVersion": "36523",
+      "ownerBundle": "plant",
+      "ownerBundleVersion": "36523",
+      "uuid": "9e9e8461-9bf0-4894-b914-219ee3098f22",
+      "hash": "36882",
+      "redirectHops": []
+    },
+    {
+      "kind": "ItemInfo",
+      "outputId": 40017,
+      "name": "黑布林",
+      "file": "seed_images/40017.png",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/plant/native/9e/9e9e8461-9bf0-4894-b914-219ee3098f22.36882.png",
+      "sha256": "b07c74b134426636d4bbecb6e88c6e246134e9ccb434bb31aedb67b6dee7c174",
+      "width": 100,
+      "height": 100,
+      "mapping": {
+        "mode": "asset",
+        "field": "asset_name",
+        "value": "Crop_17",
+        "manifestPath": "model/v4/Crop_17_Seed"
+      },
+      "declaringBundle": "plant",
+      "declaringBundleVersion": "36523",
+      "ownerBundle": "plant",
+      "ownerBundleVersion": "36523",
+      "uuid": "9e9e8461-9bf0-4894-b914-219ee3098f22",
+      "hash": "36882",
+      "redirectHops": []
+    },
+    {
+      "kind": "Plant",
+      "outputId": 1020017,
+      "name": "黑布林",
+      "file": "seed_images/1020017.png",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/plant/native/9e/9e9e8461-9bf0-4894-b914-219ee3098f22.36882.png",
+      "sha256": "b07c74b134426636d4bbecb6e88c6e246134e9ccb434bb31aedb67b6dee7c174",
+      "width": 100,
+      "height": 100,
+      "mapping": {
+        "mode": "asset",
+        "field": "seed_id",
+        "value": 20017,
+        "referencedItemId": 20017,
+        "referencedField": "asset_name",
+        "assetName": "Crop_17",
+        "manifestPath": "model/v4/Crop_17_Seed"
+      },
+      "declaringBundle": "plant",
+      "declaringBundleVersion": "36523",
+      "ownerBundle": "plant",
+      "ownerBundleVersion": "36523",
+      "uuid": "9e9e8461-9bf0-4894-b914-219ee3098f22",
+      "hash": "36882",
+      "redirectHops": []
+    }
+  ]
+}
