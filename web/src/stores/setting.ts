@@ -67,6 +67,9 @@ export interface AutomationConfig extends Partial<TravelAutomationConfig> {
   mystery_shop_allow_diamond?: boolean
   mystery_shop_arrival_notify?: boolean
   mystery_shop_purchase_notify?: boolean
+  qingmei_auto_claim_seed?: boolean
+  qingmei_auto_brew?: boolean
+  qingmei_auto_buy_coupon_seed?: boolean
   skip_own_weed_bug?: boolean
   show_manual_fertilizer?: boolean
 }

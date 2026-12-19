@@ -2,6 +2,10 @@ import type { Response } from 'express';
 
 const ACTIVITY_ERROR_MESSAGES: Record<string, string> = {
     '1034014': '今日青梅种子已经领取，无需重复领取',
+    QINGMEI_UNCONFIRMED: '酿造结果未确认，请刷新活动状态后再操作',
+    QINGMEI_INACTIVE: '琼酿换万金当前阶段尚未开放或已经结束',
+    QINGMEI_SEED_UNSUPPORTED: '当前活动种子配置尚未确认',
+    QINGMEI_READ_ONLY: '当前活动仅提供协议展示，操作入口暂不可用',
     '1034091': '当前爱心不足，无法捐赠',
     '1034087': '该公益进度奖励档位已经领取',
     '1034088': '今天还没有收获小红花，暂时无法领取公益礼包',

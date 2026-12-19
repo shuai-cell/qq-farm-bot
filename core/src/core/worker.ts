@@ -213,6 +213,7 @@ async function runDailyRoutines(force: boolean = false): Promise<void> {
 function stopDailyRoutineTimer(): void {
     workerScheduler.clear('daily_routine_interval');
     workerScheduler.clear('sweet_potato_seed_claim_interval');
+    workerScheduler.clear('qingmei_daily_actions');
 }
 
 function startDailyRoutineTimer(runImmediately: boolean = true): void {
@@ -229,6 +230,23 @@ function startDailyRoutineTimer(runImmediately: boolean = true): void {
             if (result?.attempted) log('活动', '以薯换福每日红薯种子已自动领取', { module: 'activity', event: 'sweet_potato_seed_claim', result: 'ok' });
         } catch (error: any) {
             logWarn('活动', `以薯换福每日红薯种子领取失败：${String(error?.message || error)}`, { module: 'activity', event: 'sweet_potato_seed_claim', result: 'error' });
+        }
+    }, { preventOverlap: true });
+    workerScheduler.setIntervalTask('qingmei_daily_actions', 60 * 1000, async () => {
+        if (!loginReady) return;
+        const automation = getAutomation() || {};
+        if (!automation.qingmei_auto_claim_seed && !automation.qingmei_auto_brew && !automation.qingmei_auto_buy_coupon_seed) return;
+        try {
+            const result = await runExclusiveAutomationTask('qingmei_daily_actions', () => require('../services/activity-center').runQingMeiDailyAutomation());
+            const meta = { module: 'activity', event: 'qingmei_daily_actions' };
+            if (result?.attempted) {
+                const actions = [result.claimed && '领取种子', result.purchased && '购买点券礼包',
+                    result.settled && `完成 ${result.rounds} 轮酿造，分享出售（1.5 倍）获得 ${result.totalGold} 金豆`];
+                log('活动', `琼酿换万金：${actions.filter(Boolean).join('；')}`, { ...meta, result: 'ok' });
+            }
+            for (const message of result?.errors || []) logWarn('活动', `琼酿换万金：${message}`, { ...meta, result: 'error' });
+        } catch (error: any) {
+            logWarn('活动', `琼酿换万金日常动作失败：${String(error?.message || error)}`, { module: 'activity', event: 'qingmei_daily_actions', result: 'error' });
         }
     }, { preventOverlap: true });
     workerScheduler.setIntervalTask('daily_routine_interval', 30 * 1000, () => {

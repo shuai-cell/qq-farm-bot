@@ -1011,8 +1011,8 @@ function syncLocalAutomationSettings() {
       }
       localAutomationSettings.value.automation = {
         ...defaults,
-        // 插件中心单独保存旅行策略，普通设置草稿不能把旧插件配置写回。
-        ...Object.fromEntries(Object.entries(settings.value.automation).filter(([key]) => !key.startsWith('travel_auto_'))),
+        // 插件中心单独保存，普通设置草稿不能把旧插件配置写回。
+        ...Object.fromEntries(Object.entries(settings.value.automation).filter(([key]) => !key.startsWith('travel_auto_') && !key.startsWith('qingmei_auto_'))),
       }
     }
     localAutomationSettings.value.automation.fertilizer_land_types = normalizeFertilizerLandTypes(localAutomationSettings.value.automation.fertilizer_land_types)

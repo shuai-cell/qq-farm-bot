@@ -11,12 +11,25 @@ const { getItemById, getItemImageById, getEffectiveSellInfo, getMutantEffectsByI
 const { getServerTimeSec, getSystemDateKey, getSystemClockMinutes } = require('../utils/utils');
 const { getDataFile } = require('../config/runtime-paths');
 const { createDailyClaimLedger } = require('./activity-center/sweet-potato-daily');
+const qingMeiLedgers = new Map<string, any>();
+function qingMeiLedger(accountId: unknown): any {
+    const id = String(accountId || 'unknown');
+    if (!qingMeiLedgers.has(id)) {
+        const token = /^\d+$/.test(id) ? id : `id-${Buffer.from(id, 'utf8').toString('hex')}`;
+        qingMeiLedgers.set(id, createDailyClaimLedger(getDataFile(`qingmei-daily-${token}.json`)));
+    }
+    return qingMeiLedgers.get(id);
+}
+function qingMeiLedgerForCurrentAccount(): any {
+    return qingMeiLedger(getUserState()?.gid);
+}
 const { enterFriendFarm, leaveFriendFarm } = require('./friend/api');
 const sweetPotatoAccountId = String(process.env.FARM_ACCOUNT_ID || '');
 const sweetPotatoAccountToken = /^\d+$/.test(sweetPotatoAccountId) ? sweetPotatoAccountId : `id-${Buffer.from(sweetPotatoAccountId || 'unknown', 'utf8').toString('hex')}`;
 const sweetPotatoSeedLedger = createDailyClaimLedger(getDataFile(`sweet-potato-seed-claims-${sweetPotatoAccountToken}.json`));
-const { getBag, getBagItems } = require('./warehouse');
+const { getBag, getBagItems, isItemLocked } = require('./warehouse');
 const { getActivityWindows, getSellConditionContext } = require('./activity-windows');
+const commerce = require('./commerce');
 const { buildActivityGameplayBindings, resolveActivityGameplays } = require('./activity-gameplay-registry');
 const { reportActivityShare } = require('./share');
 const weatherActivityService = require('./weather-activity');
@@ -335,12 +348,15 @@ const {
     startQingMeiBrew,
     continueQingMeiBrew,
     settleQingMeiBrew,
+    runQingMeiDailyAutomation,
 } = createQingMeiActivityService({
     types,
     sendMsgAsync,
     GatewayError,
     getBag,
     getBagItems,
+    isItemLocked,
+    getServerTimeSec,
     getMutantEffectsByIds,
     getActivityWindows,
     getSystemDateKey,
@@ -355,6 +371,10 @@ const {
     activityWindowIsActive,
     serializeMutation,
     getActivityCenterSnapshot,
+    getMallCatalog: commerce.getMallCatalog,
+    purchaseMallProduct: commerce.purchaseMallProduct,
+    getAutomation: () => require('../models/store/account-config').getAutomation(),
+    dailyActionLedger: qingMeiLedgerForCurrentAccount,
 });
 
 function readBagBalances(bagReply: any, currencyIds: string[]): Map<string, string> {
@@ -700,6 +720,7 @@ module.exports = {
     startQingMeiBrew,
     continueQingMeiBrew,
     settleQingMeiBrew,
+    runQingMeiDailyAutomation,
     claimQixiBridgeRewards,
     giftQixiSachet,
     claimCharityRedFlowerSeeds,

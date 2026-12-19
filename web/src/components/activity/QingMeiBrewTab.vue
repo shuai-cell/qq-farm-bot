@@ -8,6 +8,7 @@ const props = defineProps<{
   pendingStart: boolean
   pendingContinue: boolean
   pendingSell: boolean
+  readOnly?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -76,26 +77,40 @@ function itemCount(uid: string) {
   <div class="qingmei-page">
     <header class="qingmei-hero">
       <span class="qingmei-kicker">限时酿造</span>
-      <h1>{{ activity?.name || '青酿换万金' }}</h1>
-      <p>投入青梅，逐轮查看报价，在合适的时机出售。</p>
+      <h1>{{ activity?.name || '琼酿换万金' }}</h1>
+      <p>投入{{ activity?.ingredientName || '活动原料' }}，逐轮查看报价并出售{{ activity?.productName || '活动产物' }}，收益以{{ activity?.currencyName || '活动奖励' }}发放。</p>
     </header>
+
+    <div v-if="activity?.readOnly" class="qingmei-readonly-note" role="note">
+      当前接入为协议核验展示模式：商城礼包、领取与酿造动作暂不启用。
+    </div>
 
     <section v-if="activity" class="qingmei-panel balance-panel">
       <div class="ingredient">
-        <img v-if="activity.ingredient.image" :src="activity.ingredient.image" alt="青梅">
+        <img v-if="activity.ingredient.image" :src="activity.ingredient.image" :alt="activity.ingredientName">
         <div>
-          <span>可用青梅</span>
+          <span>可用{{ activity.ingredientName }}</span>
           <strong>{{ activity.balanceKnown ? activity.balance : '--' }}</strong>
         </div>
       </div>
       <button
         type="button"
         class="seed-button"
-        :disabled="busy || activity.dailySeed?.claimed"
+        :disabled="busy || props.readOnly || activity.dailySeed?.claimed"
         @click="emit('claimSeed')"
       >
-        {{ activity.dailySeed?.claimed ? '今日已领取' : '领取今日青梅种子' }}
+        {{ activity.dailySeed?.claimed ? '今日已领取' : `领取今日${activity.ingredientName}种子` }}
       </button>
+    </section>
+
+    <section v-if="activity?.seedPack" class="qingmei-panel seed-pack-panel">
+      <div>
+        <span>商城种子礼包</span>
+        <strong>点券礼包 · {{ activity.seedPack.price.count }} 点券</strong>
+        <small>商品 #{{ activity.seedPack.goodsId }} · 含 {{ activity.seedPack.reward.count }} 个{{ activity.ingredientName }}种子 · 每日限购 {{ activity.seedPack.limitCount }} 份</small>
+      </div>
+      <span class="evidence-badge">{{ activity.seedPack.purchaseObserved ? '抓包已见购买成功' : '仅见目录' }}</span>
+      <p>此处仅展示商品证据，不会自动或手动触发商城购买。</p>
     </section>
 
     <section v-if="activity" class="qingmei-panel brew-panel">
@@ -109,26 +124,26 @@ function itemCount(uid: string) {
 
       <div v-if="!activity.started" class="brew-setup">
         <div class="setup-heading">
-          <span class="setup-label">选择酿造原料</span><button type="button" :disabled="busy || ingredients.length === 0" @click="toggleAll">
+          <span class="setup-label">选择酿造原料</span><button type="button" :disabled="busy || props.readOnly || ingredients.length === 0" @click="toggleAll">
             {{ allSelected ? '取消全选' : '全选' }}
           </button>
         </div>
         <div class="ingredient-list">
           <div v-for="item in ingredients" :key="item.key" class="ingredient-choice" :class="{ selected: selectedUids.has(item.uid) }">
-            <button type="button" class="ingredient-toggle" :disabled="busy" :aria-pressed="selectedUids.has(item.uid)" @click="toggleIngredient(item.uid)">
+            <button type="button" class="ingredient-toggle" :disabled="busy || props.readOnly" :aria-pressed="selectedUids.has(item.uid)" @click="toggleIngredient(item.uid)">
               <img v-if="item.image" :src="item.image" alt="">
-              <span><strong>{{ item.name || '青梅果实' }}</strong><small>UID {{ item.uid }} · 背包拥有 x{{ item.count }}<template v-if="mutantTypeLabel(item)"> · 变异 {{ mutantTypeLabel(item) }}</template></small></span>
+              <span><strong>{{ item.name || `${activity.ingredientName}果实` }}</strong><small>UID {{ item.uid }} · 背包拥有 x{{ item.count }}<template v-if="mutantTypeLabel(item)"> · 变异 {{ mutantTypeLabel(item) }}</template></small></span>
               <span class="selection-mark"><span v-if="selectedUids.has(item.uid)" class="i-carbon-checkmark" /></span>
             </button>
             <div class="count-control">
-              <button type="button" aria-label="减少数量" :disabled="busy || !selectedUids.has(item.uid) || itemCount(item.uid) <= 1" @click="setCount(item.uid, itemCount(item.uid) - 1)">
+              <button type="button" aria-label="减少数量" :disabled="busy || props.readOnly || !selectedUids.has(item.uid) || itemCount(item.uid) <= 1" @click="setCount(item.uid, itemCount(item.uid) - 1)">
                 <span class="i-carbon-subtract" />
               </button>
-              <input :value="itemCount(item.uid)" type="number" inputmode="numeric" min="1" :max="item.count" :disabled="busy || !selectedUids.has(item.uid)" @input="setCount(item.uid, ($event.target as HTMLInputElement).value)">
-              <button type="button" aria-label="增加数量" :disabled="busy || !selectedUids.has(item.uid) || itemCount(item.uid) >= Number(item.count)" @click="setCount(item.uid, itemCount(item.uid) + 1)">
+              <input :value="itemCount(item.uid)" type="number" inputmode="numeric" min="1" :max="item.count" :disabled="busy || props.readOnly || !selectedUids.has(item.uid)" @input="setCount(item.uid, ($event.target as HTMLInputElement).value)">
+              <button type="button" aria-label="增加数量" :disabled="busy || props.readOnly || !selectedUids.has(item.uid) || itemCount(item.uid) >= Number(item.count)" @click="setCount(item.uid, itemCount(item.uid) + 1)">
                 <span class="i-carbon-add" />
               </button>
-              <button type="button" class="maximum-button" :disabled="busy || !selectedUids.has(item.uid) || itemCount(item.uid) >= Number(item.count)" @click="setCount(item.uid, item.count)">
+              <button type="button" class="maximum-button" :disabled="busy || props.readOnly || !selectedUids.has(item.uid) || itemCount(item.uid) >= Number(item.count)" @click="setCount(item.uid, item.count)">
                 全部
               </button>
             </div>
@@ -136,7 +151,7 @@ function itemCount(uid: string) {
         </div>
         <div class="start-controls">
           <span>已选 {{ selectedIngredients.length }} 组，共 {{ selectedTotal }} 个</span>
-          <button type="button" :disabled="busy || selectedIngredients.length === 0 || !activity.actions.start.enabled" @click="emit('start', selectedIngredients)">
+          <button type="button" :disabled="busy || props.readOnly || selectedIngredients.length === 0 || !activity.actions.start.enabled" @click="emit('start', selectedIngredients)">
             开始酿造
           </button>
         </div>
@@ -151,7 +166,7 @@ function itemCount(uid: string) {
           >
             <span>第 {{ quote.index }} 轮</span>
             <strong>{{ Number(quote.total).toLocaleString() }}</strong>
-            <small>单价 {{ quote.unitPrice }}</small>
+            <small>单价 {{ quote.unitPrice }} {{ activity.currencyName }}</small>
           </div>
           <div v-for="index in Math.max(0, activity.maxRounds - quotes.length)" :key="`pending-${index}`" class="quote pending">
             <span>第 {{ quotes.length + index }} 轮</span>
@@ -159,16 +174,16 @@ function itemCount(uid: string) {
           </div>
         </div>
         <div class="brew-actions">
-          <button type="button" class="continue-button" :disabled="busy || !activity.actions.continue.enabled" @click="emit('continue')">
+          <button type="button" class="continue-button" :disabled="busy || props.readOnly || !activity.actions.continue.enabled" @click="emit('continue')">
             继续酿造
           </button>
-          <button type="button" class="sell-button" :disabled="busy || !activity.actions.settle.enabled" @click="emit('settle')">
+          <button type="button" class="sell-button" :disabled="busy || props.readOnly || !activity.actions.settle.enabled" @click="emit('settle')">
             <div class="i-carbon-share" />
             分享出售（1.5倍）
           </button>
         </div>
         <p v-if="quotes.length === 0" class="first-quote-hint">
-          青梅已投入，点击继续酿造生成首轮报价。
+          {{ activity.ingredientName }}已投入，点击继续酿造生成首轮报价。
         </p>
       </template>
     </section>
@@ -181,7 +196,7 @@ function itemCount(uid: string) {
     </section>
 
     <div v-else-if="!activity" class="qingmei-empty">
-      当前账号暂未发现青酿活动
+      当前账号暂未发现琼酿换万金活动
     </div>
   </div>
 </template>
@@ -223,6 +238,40 @@ function itemCount(uid: string) {
   margin: 0;
   color: #647a70;
   font-size: 12px;
+}
+.qingmei-readonly-note {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(156, 116, 36, 0.2);
+  border-radius: 10px;
+  background: rgba(255, 249, 230, 0.9);
+  color: #765b20;
+  font-size: 12px;
+}
+.seed-pack-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: start;
+}
+.seed-pack-panel strong,
+.seed-pack-panel small {
+  display: block;
+  margin-top: 4px;
+}
+.seed-pack-panel small,
+.seed-pack-panel p {
+  color: #647a70;
+  font-size: 12px;
+}
+.seed-pack-panel p { grid-column: 1 / -1; margin: 0; }
+.evidence-badge {
+  border-radius: 999px;
+  padding: 4px 8px;
+  background: #edf5ef;
+  color: #3d7450;
+  font-size: 11px;
+  white-space: nowrap;
 }
 .qingmei-panel {
   margin-bottom: 12px;

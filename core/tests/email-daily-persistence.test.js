@@ -209,7 +209,9 @@ test('上游 Worker 的登录与跨日强制任务遵守邮箱时刻，同日整
         '../services/email': email,
         '../services/status': { setRecordGoldExpHook: noop },
         '../services/automation-lock': require('../dist/services/automation-lock'),
-        '../services/scheduler': { createScheduler: () => ({ clear: noop, setIntervalTask: (_name, ms, fn) => {
+        '../services/scheduler': { createScheduler: () => ({ clear: noop, setIntervalTask: (name, ms, fn) => {
+            if (name !== 'daily_routine_interval')
+                return;
             assert.equal(ms, 30000);
             tick = fn;
         } }) },

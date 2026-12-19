@@ -1,6 +1,7 @@
 import type { AccountConfig, AutomationConfig, BagSeedFallbackStrategy, FertilizerLandType, FertilizerMode, GlobalConfig, IntervalConfig, LoginSettings, OfflineReminder, PlantingStrategy, QuietHoursConfig } from '../../types/config';
 import { normalizeNotificationTypes } from '../../config/notification-types';
 import { PUSHOO_CHANNELS } from '../../config/push-channels';
+import { normalizeQingMeiSwitches, QINGMEI_DAILY_END_SEC, QINGMEI_END_SEC, QINGMEI_SWITCHES } from '../../config/qingmei-activity-window';
 import { TRAVEL_ACTIVITY_END_SEC, travelPluginDefaults, TRAVEL_AUTOMATION_SWITCHES, isTravelActivityActive, normalizeTravelSwitches } from '../../config/travel-activity-window';
 
 const { getServerTimeSec, serverTimeToLocalMs } = require('../../utils/utils');
@@ -77,6 +78,9 @@ const DEFAULT_ACCOUNT_CONFIG: AccountConfig = {
         mystery_shop_allow_diamond: false,
         mystery_shop_arrival_notify: false,
         mystery_shop_purchase_notify: false,
+        qingmei_auto_claim_seed: false,
+        qingmei_auto_brew: false,
+        qingmei_auto_buy_coupon_seed: false,
         sell: true,
         fertilizer: 'none',
         fertilizer_multi_season: true,
@@ -137,6 +141,10 @@ const DEFAULT_ACCOUNT_CONFIG: AccountConfig = {
     autoAcceptHarvestStealHarvest: 8,
     autoAcceptHarvestStealSteal: 1,
 };
+
+function normalizeQingMeiAutomation(automation: AutomationConfig, nowSec = getServerTimeSec()): void {
+    normalizeQingMeiSwitches(automation, nowSec);
+}
 
 const ALLOWED_AUTOMATION_KEYS: Set<string> = new Set(Object.keys(DEFAULT_ACCOUNT_CONFIG.automation));
 
@@ -303,6 +311,7 @@ function cloneAccountConfig(base: Partial<AccountConfig> = DEFAULT_ACCOUNT_CONFI
         if (srcAutomation[key] !== undefined) (automation as any)[key] = (srcAutomation as any)[key];
     }
     normalizeTravelSwitches(automation, getServerTimeSec());
+    normalizeQingMeiAutomation(automation);
 
     const rawBlacklist: number[] = Array.isArray(base.friendBlacklist) ? base.friendBlacklist : [];
     const rawRanchFriendBlacklist: number[] = Array.isArray(base.ranchFriendBlacklist) ? base.ranchFriendBlacklist : [];
@@ -375,7 +384,7 @@ function normalizeAccountConfig(input: unknown, fallback: AccountConfig = accoun
                 cfg.automation.fertilizer_land_types = normalizeFertilizerLandTypes(v, cfg.automation.fertilizer_land_types);
             } else if (k.startsWith('ranch_')) {
                 (cfg.automation as any)[k] = normalizeRanchSetting(k, v);
-            } else if (k.startsWith('travel_auto_')) {
+            } else if (k.startsWith('travel_auto_') || k.startsWith('qingmei_auto_')) {
                 // 合并完名单、策略及布尔键后统一调用 normalizeTravelSwitches。
                 (cfg.automation as any)[k] = v;
             } else if (k === 'fertilizer_smart_seconds') {
@@ -519,6 +528,7 @@ function normalizeAccountConfig(input: unknown, fallback: AccountConfig = accoun
     }
 
     normalizeTravelSwitches(cfg.automation, getServerTimeSec());
+    normalizeQingMeiAutomation(cfg.automation);
     return cfg;
 }
 
@@ -570,6 +580,7 @@ function scheduleTravelExpiry(): void {
         if (!TRAVEL_AUTOMATION_SWITCHES.some(key => cfg.automation[key])) continue;
         const next = cloneAccountConfig(cfg);
         normalizeTravelSwitches(next.automation, getServerTimeSec());
+        normalizeQingMeiAutomation(next.automation);
         try {
             configStorage.saveAccount(id, next);
             globalConfig.accountConfigs[id] = next;
@@ -581,6 +592,32 @@ function scheduleTravelExpiry(): void {
     if (failed) {
         travelExpiry = setTimeout(scheduleTravelExpiry, 60_000);
         travelExpiry.unref();
+    }
+}
+
+let qingMeiExpiry: ReturnType<typeof setTimeout> | undefined;
+function scheduleQingMeiExpiry(): void {
+    if (typeof setTimeout !== 'function' || process.env.FARM_ACCOUNT_ID) return;
+    if (qingMeiExpiry) clearTimeout(qingMeiExpiry);
+    const now = getServerTimeSec();
+    const deadline = [QINGMEI_DAILY_END_SEC, QINGMEI_END_SEC].find(end => now <= end);
+    let failed = false;
+    for (const [id, cfg] of Object.entries(globalConfig.accountConfigs)) {
+        if (!QINGMEI_SWITCHES.some(key => cfg.automation[key])) continue;
+        const next = cloneAccountConfig(cfg);
+        if (QINGMEI_SWITCHES.every(key => next.automation[key] === cfg.automation[key])) continue;
+        try {
+            configStorage.saveAccount(id, next);
+            globalConfig.accountConfigs[id] = next;
+        } catch {
+            failed = true;
+            console.error('琼酿活动过期开关保存失败，将重试');
+        }
+    }
+    if (failed || deadline !== undefined) {
+        const remaining = deadline === undefined ? Infinity : serverTimeToLocalMs((deadline + 1) * 1000) - Date.now();
+        qingMeiExpiry = setTimeout(scheduleQingMeiExpiry, Math.max(1000, Math.min(remaining, failed ? 60_000 : 0x7FFFFFFF)));
+        qingMeiExpiry.unref();
     }
 }
 
@@ -602,9 +639,12 @@ function loadGlobalConfig(): void {
                 const normalized = normalizeAccountConfig(cfg, DEFAULT_ACCOUNT_CONFIG);
                 const expiredTravelConfig = !isTravelActivityActive(getServerTimeSec())
                     && TRAVEL_AUTOMATION_SWITCHES.some(key => (cfg as any)?.automation?.[key] === true);
-                if (expiredTravelConfig) {
+                const previous = (cfg as any)?.automation;
+                const migrateQingMei = previous?.qingmei_auto_harvest_fruit !== undefined
+                    || QINGMEI_SWITCHES.some(key => previous?.[key] !== undefined && previous[key] !== normalized.automation[key]);
+                if (!process.env.FARM_ACCOUNT_ID && (expiredTravelConfig || migrateQingMei)) {
                     try { configStorage.saveAccount(sid, normalized); }
-                    catch (error: any) { console.error(`账号 ${sid} 川蜀纪行过期开关归一化写入失败: ${error?.message || error}`); }
+                    catch (error: any) { console.error(`账号 ${sid} 活动开关归一化写入失败: ${error?.message || error}`); }
                 }
                 globalConfig.accountConfigs[sid] = normalized;
             }
@@ -690,6 +730,7 @@ function loadGlobalConfig(): void {
         throw storageError('读取', STORE_FILE, e);
     }
     scheduleTravelExpiry();
+    scheduleQingMeiExpiry();
 }
 
 module.exports = {

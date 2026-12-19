@@ -414,6 +414,11 @@ export interface QingMeiIngredientDto extends ActivityItemDto {
 
 export interface QingMeiActivityDto {
   activityId: string
+  ingredientName: string
+  productName: string
+  currencyName: string
+  seedPack: { goodsId: number, name: string, price: ActivityItemDto, reward: ActivityItemDto, limitCount: number, purchaseObserved: boolean } | null
+  readOnly: boolean
   dailyActivityId: string
   name: string
   title: string
@@ -1046,8 +1051,20 @@ function normalizeQingMei(value: unknown): QingMeiActivityDto | null {
   return {
     activityId: text(raw.activityId, raw.activity_id),
     dailyActivityId: text(raw.dailyActivityId, raw.daily_activity_id),
-    name: text(raw.name, '青酿换万金'),
-    title: text(raw.title, raw.name, '青酿换万金'),
+    ingredientName: text(raw.ingredientName, '酿造原料'),
+    productName: text(raw.productName, '活动产物'),
+    currencyName: text(raw.currencyName, '活动奖励'),
+    seedPack: isRecord(raw.seedPack) ? {
+      goodsId: finiteNumber(raw.seedPack.goodsId) || 0,
+      name: text(raw.seedPack.name, '黑布林点券礼包'),
+      price: normalizeItem(raw.seedPack.price),
+      reward: normalizeItem(raw.seedPack.reward),
+      limitCount: finiteNumber(raw.seedPack.limitCount) || 0,
+      purchaseObserved: bool(raw.seedPack.purchaseObserved),
+    } : null,
+    readOnly: bool(raw.readOnly),
+    name: text(raw.name, '琼酿换万金'),
+    title: text(raw.title, raw.name, '琼酿换万金'),
     startTime: toMilliseconds(first(raw.startTime, raw.start_time)),
     endTime: toMilliseconds(first(raw.endTime, raw.end_time)),
     rules: normalizeRules(raw.rules),
@@ -1827,7 +1844,11 @@ export const useActivityCenterStore = defineStore('activity-center', () => {
       }
       if (!isCurrent(version, requestedAccountId))
         return false
-      if (detailKey) {
+      if (detailKey === 'qingMei') {
+        // 详情不携带新的目录时钟；轮询时不能把服务器时间重置到打开页面的一刻。
+        snapshot.value.qingMei = normalizeQingMei(detail)
+      }
+      else if (detailKey) {
         const current = record(snapshot.value)
         applySnapshot({ ...current, [detailKey]: detail }, clientStartedAt)
       }

@@ -5,6 +5,7 @@ import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } fr
 import api from '@/api'
 import GiftCodeRedeem from '@/components/GiftCodeRedeem.vue'
 import { useAccountStore } from '@/stores/account'
+import { QINGMEI_BEGIN_SEC, QINGMEI_END_SEC, qingMeiActive, qingMeiConfig } from '@/utils/qingmei-activity-window'
 import { isTravelActivityActive, TRAVEL_ACTIVITY_BEGIN_SEC, TRAVEL_ACTIVITY_END_SEC } from '@/utils/travel-activity-window'
 
 const TravelAutomationPlugin = defineAsyncComponent(() => import('@/components/plugins/TravelAutomationPlugin.vue'))
@@ -32,15 +33,28 @@ const travelState = computed(() => {
     return '按账号配置'
   return travelEnabled.value ? (accountRunning.value ? '已启用' : '已启用 · 等待启动') : '未启用'
 })
+const QingMeiAutomationPlugin = defineAsyncComponent(() => import('@/components/plugins/QingMeiAutomationPlugin.vue'))
+const qingMeiOpen = ref(false)
+const qingMeiPeriod = [QINGMEI_BEGIN_SEC, QINGMEI_END_SEC].map(sec => formatDate.format(sec * 1000)).join(' – ')
+const qingMeiSettings = ref<ReturnType<typeof qingMeiConfig> | null>(null)
+const qingMeiState = computed(() => {
+  if (!qingMeiActive(nowSec.value))
+    return nowSec.value < QINGMEI_BEGIN_SEC ? '未开始' : '已结束'
+  if (!qingMeiSettings.value)
+    return '按账号配置'
+  const enabled = Object.values(qingMeiConfig(qingMeiSettings.value, nowSec.value)).some(Boolean)
+  return enabled ? (accountRunning.value ? '已启用' : '已启用 · 等待启动') : '未启用'
+})
 let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => {
   timer = setInterval(() => clock.value = Date.now(), 1000)
 })
 onUnmounted(() => clearInterval(timer))
-watch([currentAccountId, travelOpen], async ([id, open], _old, onCleanup) => {
-  if (open)
+watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _old, onCleanup) => {
+  if (open || brewing)
     return
   travelEnabled.value = null
+  qingMeiSettings.value = null
   if (!id)
     return
   const controller = new AbortController()
@@ -49,8 +63,12 @@ watch([currentAccountId, travelOpen], async ([id, open], _old, onCleanup) => {
     const { data } = await api.get('/api/settings', { headers: { 'x-account-id': id }, signal: controller.signal, skipErrorToast: true } as any)
     if (controller.signal.aborted || !data?.ok)
       return
-    if (Number(data.data?.serverTime) > 0)
-      clockOffset.value = Number(data.data.serverTime) * 1000 - Date.now()
+    if (Number(data.data?.serverTime) > 0) {
+      clock.value = Date.now()
+      clockOffset.value = Number(data.data.serverTime) * 1000 - clock.value
+    }
+    if (typeof data.data?.automation?.qingmei_auto_claim_seed === 'boolean')
+      qingMeiSettings.value = qingMeiConfig(data.data.automation, nowSec.value)
     if (typeof data.data?.automation?.travel_auto_enabled === 'boolean')
       travelEnabled.value = data.data.automation.travel_auto_enabled
   }
@@ -64,7 +82,7 @@ watch([currentAccountId, travelOpen], async ([id, open], _old, onCleanup) => {
       <div class="center-header__title">
         <span class="center-header__mark"><span class="i-carbon-application" aria-hidden="true" /></span>
         <div><span class="overline">农场工具箱</span><h1>插件中心</h1></div>
-        <span v-if="!selectedPlugin" class="plugin-count">2 个插件</span>
+        <span v-if="!selectedPlugin" class="plugin-count">3 个插件</span>
       </div>
       <div class="account-chip" :class="{ 'is-running': accountRunning }" :title="accountLabel">
         <span class="account-chip__dot" aria-hidden="true" />
@@ -101,6 +119,29 @@ watch([currentAccountId, travelOpen], async ([id, open], _old, onCleanup) => {
             </NButton>
           </footer>
         </article>
+        <article class="plugin-card plugin-card--qingmei" :class="{ 'is-expired': !qingMeiActive(nowSec) }">
+          <div class="plugin-card__top">
+            <span class="plugin-card__icon"><span class="i-fa-solid-wine-bottle" aria-hidden="true" /></span>
+            <span class="category-label">农场玩法 · 限时酿造</span>
+          </div>
+          <div class="plugin-card__content">
+            <div class="plugin-card__title">
+              <h3>琼酿换万金</h3><span class="new-badge">{{ qingMeiState }}</span>
+            </div>
+            <p>每日领取黑布林种子，按需购买点券礼包。自动酿造满 3 轮后分享，以 1.5 倍结算。</p>
+          </div>
+          <div class="capability-list" aria-label="琼酿换万金能力">
+            <span><span class="i-carbon-sprout" />每日领种</span><span><span class="i-carbon-gift" />点券礼包</span><span><span class="i-carbon-renew" />自动酿造</span>
+          </div>
+          <footer class="plugin-card__footer">
+            <span>{{ qingMeiPeriod }}</span>
+            <NButton type="primary" :disabled="!qingMeiActive(nowSec)" @click="qingMeiOpen = true">
+              {{ qingMeiActive(nowSec) ? '配置插件' : qingMeiState }}<template #icon>
+                <span class="i-carbon-settings-adjust" />
+              </template>
+            </NButton>
+          </footer>
+        </article>
         <article class="plugin-card plugin-card--gift">
           <div class="plugin-card__top">
             <span class="plugin-card__icon"><span class="i-carbon-gift" aria-hidden="true" /></span><span class="category-label">福利工具</span>
@@ -123,7 +164,7 @@ watch([currentAccountId, travelOpen], async ([id, open], _old, onCleanup) => {
         </article>
       </div>
       <div v-if="!currentAccountId || !accountRunning" class="directory-note" role="status">
-        <span class="i-carbon-information" aria-hidden="true" /><span>{{ !currentAccountId ? '选择账号后即可配置宠物游历或兑换口令。' : '当前账号未运行，可先保存出行策略。启动账号后生效。' }}</span>
+        <span class="i-carbon-information" aria-hidden="true" /><span>{{ !currentAccountId ? '选择账号后即可配置插件或兑换口令。' : '当前账号未运行，可先保存策略。启动账号后生效。' }}</span>
       </div>
     </template>
 
@@ -135,6 +176,7 @@ watch([currentAccountId, travelOpen], async ([id, open], _old, onCleanup) => {
       </NButton><span class="detail-toolbar__divider" /><span>口令兑换</span>
     </nav>
     <TravelAutomationPlugin v-if="travelOpen" :now-sec="nowSec" @close="travelOpen = false" />
+    <QingMeiAutomationPlugin v-if="qingMeiOpen" :now-sec="nowSec" :period="qingMeiPeriod" @close="qingMeiOpen = false" />
     <GiftCodeRedeem v-show="selectedPlugin === 'gift-code'" :active="selectedPlugin === 'gift-code'" />
   </section>
 </template>
@@ -276,7 +318,11 @@ watch([currentAccountId, travelOpen], async ([id, open], _old, onCleanup) => {
   --card-accent: #c47a32;
   --card-soft: color-mix(in srgb, var(--card-accent) 12%, var(--ui-surface));
 }
-.plugin-card--travel.is-expired {
+.plugin-card--qingmei {
+  --card-accent: #a35691;
+  --card-soft: color-mix(in srgb, var(--card-accent) 12%, var(--ui-surface));
+}
+.plugin-card.is-expired {
   filter: grayscale(1);
   opacity: 0.75;
 }

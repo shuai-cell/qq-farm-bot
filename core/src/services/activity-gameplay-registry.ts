@@ -90,6 +90,9 @@ const GAMEPLAY_ADAPTERS: readonly ActivityGameplayAdapter[] = [
         detailTarget: 'qingmei',
         priority: 60,
         activityIds: context => [
+            '2026121700',
+            '2026121701',
+            '2026121702',
             '2026081200',
             '2026081201',
             '2026081202',

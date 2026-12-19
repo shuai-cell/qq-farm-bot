@@ -676,6 +676,8 @@ async function sellAllFruits(): Promise<void> {
             const id: number = toNum(item.id);
             // 牧草也是农场果实，保留所有批次供牧草机使用。
             if (id === 7001) continue;
+            // 自动酿造按分钟检查，常规收获后不要抢先卖掉这一批原料。
+            if (id === 40017 && isAutomationOn('qingmei_auto_brew')) continue;
             const count: number = toNum(item.count);
             const expireTime: number = getItemExpireTime(item);
             if (isFruitItemId(id) && count > 0

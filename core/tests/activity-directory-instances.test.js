@@ -18,3 +18,17 @@ test('milk tea and identically named share reward instances keep independent dir
         assert.equal(instance.detailTarget, 'happy');
     }
 });
+
+test('Qing Mei gameplay registry attaches the 2026 琼酿 instance to the existing detail page', () => {
+    const windows = [
+        { id: '2026121700', name: '琼酿换万金', beginTime: 1797573600, endTime: 1798214399 },
+        { id: '2026121701', name: '琼酿换万金', beginTime: 1797573600, endTime: 1798127999 },
+        { id: '2026121702', name: '琼酿换万金', beginTime: 1797573600, endTime: 1798214399 },
+    ];
+    const directory = buildActivityDirectory(windows, null, null, null, null);
+    const event = directory.find(entry => entry.gameplayKey === 'qingmei');
+    assert.ok(event);
+    assert.equal(event.name, '琼酿换万金');
+    assert.equal(event.detailTarget, 'qingmei');
+    assert.deepEqual(event.activityIds, ['2026121700', '2026121701', '2026121702']);
+});
