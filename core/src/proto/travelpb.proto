@@ -281,7 +281,9 @@ message TravelInvite {
     // 2026-12-11 15:04 实测：1796962642 → 1796975890，界面显示「旅行中 2时44分」= now - begin_time。
     int64 begin_time = 3;
     int64 end_time = 4;
-    int64 state = 5;   // 实测 1=可邀请 / 3=好友旅行中 / 6=已同行
+    // 实测 1=可邀请 / 3=好友旅行中 / 4=疲劳中；6 在未开启同游活动的低等级好友和空闲账号上也会出现，
+    // 不能据此判定当前同行（当前同行者看 TravelData.companions）。
+    int64 state = 5;
 }
 
 message ListSentInvitesReply {

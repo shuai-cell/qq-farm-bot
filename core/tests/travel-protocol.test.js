@@ -431,13 +431,15 @@ test('启用看护：DeployDog 请求 {dog_id} 逐字节对齐抓包，另一只
     await assert.rejects(() => service.deployTravelDog('acc', '123456'), /宠物犬不存在/);
 });
 
-test('同行名单不再用 ListSentInvites state=6 兜底', async () => {
+test('同行名单不再用 ListSentInvites state=6 兜底，且 state=6 不排在可邀请好友前', async () => {
     const types = await loadTypes();
     const body = Buffer.from(types.TravelListSentInvitesReply.encode(
         types.TravelListSentInvitesReply.fromObject({
             invites: [
-                // 已同行：服务端只给人数，名单靠这一行还原
+                // 低等级未开启同游活动的好友会长期返回 state=6，不能当作当前同行
                 { friend: { uid: 1224669173, nickname: '非仙', avatar: 'https://example.test/a.png' }, state: 6 },
+                { friend: { uid: 1006806548, nickname: '风筝有风' }, state: 4 },
+                { friend: { uid: 1114274209, nickname: 'Hello' }, state: 3, begin_time: 1796962309 },
                 { friend: { uid: 1256214995, nickname: '梦玩c' }, state: 1 },
             ],
         }),
@@ -451,6 +453,7 @@ test('同行名单不再用 ListSentInvites state=6 兜底', async () => {
     const dto = await service.getTravelActivity();
     assert.equal(dto.invites.companions.length, 0, '当前同行者名单只来自 TravelData.companions');
     assert.equal(dto.invites.alreadyCompanion, false, '陌生 state=6 不能表示当前行程同行关系');
+    assert.deepEqual(dto.invites.sent.map(row => row.state), [1, 3, 4, 6], '可邀请 → 旅行中 → 疲劳中 → 其它不可邀请状态');
 });
 
 test('收回守护宠物：WithdrawDog 请求体为空，回包 dog_id = 刚刚收回的那只', async () => {

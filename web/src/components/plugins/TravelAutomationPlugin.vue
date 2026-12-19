@@ -67,7 +67,8 @@ const targetGroups = [
   { key: 'travel_auto_invite_account_uids', label: '同系统优先账号', button: '添加账号' },
   { key: 'travel_auto_invite_friend_uids', label: '其他同游好友', button: '添加好友' },
 ] as const
-const stateNames: Record<number, string> = { 1: '可邀请', 2: '等待响应', 3: '旅行中', 4: '疲劳中', 6: '已同行' }
+// state=6 会长期出现在未开启同游活动的低等级好友上，不可当作“已同行”。
+const stateNames: Record<number, string> = { 1: '可邀请', 2: '等待响应', 3: '旅行中', 4: '疲劳中', 6: '不可邀请' }
 const friendOptions = computed(() => (snapshot.value?.invites?.sent || []).filter(item => isTravelUid(item.uid)).map(item => ({
   value: item.uid,
   label: `${item.nickname || '好友'} · ${item.uid} · ${stateNames[item.state] || '暂不可邀'}`,

@@ -38,10 +38,13 @@ const DEFAULT_TOY_ID = '70110003';
 /**
  * 好友状态位（ListSentInvites 的 entry.field 5）。
  *
- * 2026-12-11 实测：1=可邀请 / 3=好友旅行中 / 4=疲劳中 / 6=已同行。
+ * 2026-12-11 实测：1=可邀请 / 3=好友旅行中 / 4=疲劳中。
  * 其中 4 是 16:10 那份「疲劳中.har」里抓到的：同一个好友（风筝有风 1006806548）
  * 在前一次调用里还是 1，收回宠物后变成 4，界面按钮同步变成灰色「疲劳中」，
  * 其余字段（f14/f19/f25/f26）完全没变，所以 4 就是疲劳状态而不是别的语义。
+ *
+ * 注意：state=6 会长期出现在未开启同游活动的低等级好友上，在空闲账号的好友列表里也会出现
+ * （见 20261213_002 抓包分析），不能表示“当前已同行”；当前同行者只认 TravelData.companions（field 11）。
  *
  * 客户端没有「状态码 → 文案」的静态配置表（TravelBase 只有 invite_minutes=60 与
  * explore_reduce_cap=2000，TravelCity/TravelDog 等表里也没有 friend state 枚举），
@@ -51,7 +54,6 @@ const FRIEND_STATE = {
     INVITABLE: 1,   // 可邀请
     TRAVELING: 3,   // 好友自己在旅行中，按钮置灰并显示已旅行时长
     FATIGUED: 4,    // 好友的宠物疲劳中，暂不可邀请
-    COMPANION: 6,   // 已经结伴同行，不能重复邀请
 };
 
 /** 出发后 60 分钟内可邀请同游：配置 TravelBase.invite_minutes=60，界面从 59:48 开始倒数。 */
@@ -592,12 +594,11 @@ function createTravelService(deps: any) {
         // 注意两份回包结构不同：sent 是 {friend, state, begin, end}，received 是扁平字段。
         const sentList = sent.status === 'fulfilled' ? (sent.value?.invites || []).map(inviteDto) : [];
         const receivedList = received.status === 'fulfilled' ? (received.value?.invites || []).map(receivedDto) : [];
-        // 可邀请的排前面，已同行次之，好友旅行中的垫底（与客户端列表顺序一致）
+        // 可邀请的排前面，好友旅行中次之；state=6 等其它不可邀请状态（含未开启活动的低等级好友）垫底。
         const rank: Record<number, number> = {
             [FRIEND_STATE.INVITABLE]: 0,
-            [FRIEND_STATE.COMPANION]: 1,
-            [FRIEND_STATE.TRAVELING]: 2,
-            [FRIEND_STATE.FATIGUED]: 3,
+            [FRIEND_STATE.TRAVELING]: 1,
+            [FRIEND_STATE.FATIGUED]: 2,
         };
         sentList.sort((a: any, b: any) => (rank[a.state] ?? 9) - (rank[b.state] ?? 9));
         return {

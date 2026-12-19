@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { TravelActivityDto, TravelDogDto, TravelFoodDto, TravelInviteDto, TravelLetterLogDto } from '@/stores/travel'
 import { computed, onUnmounted, ref, watch } from 'vue'
+import { FRIEND_STATE, travelFriendStateLabel, travelFriendUnavailableHint } from '@/utils/travel-invite-state'
 import { GRAY_FILTER, travelAsset } from './assets'
 
 const props = defineProps<{
@@ -444,19 +445,10 @@ const VISIBLE_LIMIT = 8
 
 /**
  * 好友状态位：实测 ListSentInvites 的 entry.field 5。
- * 1 可邀请 / 3 好友旅行中 / 4 疲劳中 / 6 已同行（客户端没有静态枚举表，文案硬编码）。
+ * 1 可邀请 / 3 好友旅行中 / 4 疲劳中。
+ * state=6 会长期出现在未开启同游活动的低等级好友上，不能当作“已同行”；
+ * 当前是否已有同行者只看服务端 TravelData.companions（alreadyCompanion）。
  */
-const FRIEND_STATE = { INVITABLE: 1, TRAVELING: 3, FATIGUED: 4, COMPANION: 6 }
-
-function inviteState(state: number) {
-  if (state === FRIEND_STATE.COMPANION)
-    return '已同行'
-  if (state === FRIEND_STATE.TRAVELING)
-    return '旅行中'
-  if (state === FRIEND_STATE.FATIGUED)
-    return '疲劳中'
-  return '不可邀请'
-}
 
 /** 好友已旅行时长：后端算好 elapsedSec，前端只加本地流逝的秒数。 */
 function elapsedOf(row: TravelInviteDto) {
@@ -1109,8 +1101,12 @@ function submitInvite() {
                 >
                   疲劳中
                 </span>
-                <span v-else class="person__state person__state--done">
-                  {{ inviteState(row.state) }}
+                <span
+                  v-else
+                  class="person__state person__state--done"
+                  :title="travelFriendUnavailableHint(row.state)"
+                >
+                  {{ travelFriendStateLabel(row.state) }}
                 </span>
               </li>
             </ul>

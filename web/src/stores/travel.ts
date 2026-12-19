@@ -237,7 +237,7 @@ export interface TravelInviteDto {
   nickname: string
   avatar: string
   level: number
-  /** 1=可邀请 3=好友旅行中 6=已同行 */
+  /** 1=可邀请 3=好友旅行中 4=疲劳中；6 等其它值不等于当前同行，仅按不可邀请处理 */
   state: number
   beginTime: number
   endTime: number
