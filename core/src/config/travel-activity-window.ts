@@ -11,6 +11,7 @@ export const TRAVEL_AUTOMATION_DEFAULTS = {
     travel_auto_claim_letter: true,
     travel_auto_claim_settle: true,
     travel_auto_claim_pass: true,
+    travel_auto_claim_card_rewards: false,
     travel_auto_start_trip: true,
     travel_auto_buy_food: true,
     travel_auto_buy_allow_gold: true,

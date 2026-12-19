@@ -61,6 +61,8 @@ test('离线账号保存仅发送插件字段，撤销还原数组，未确认�
   ui.revert()
   assert.deepEqual(ui.draft.value.travel_auto_invite_account_uids, ['12345'])
   ui.draft.value.travel_auto_enabled = true
+  assert.equal(ui.draft.value.travel_auto_claim_card_rewards, false)
+  ui.draft.value.travel_auto_claim_card_rewards = true
   ui.draft.value.travel_auto_strategy = 'idle'
   await Promise.all([ui.save(), ui.save()])
   assert.equal(calls.length, 1)
@@ -68,6 +70,7 @@ test('离线账号保存仅发送插件字段，撤销还原数组，未确认�
   assert.equal(calls[0][2]['x-account-id'], 'A')
   assert.ok(Object.keys(calls[0][1].automation).every(key => key.startsWith('travel_auto_')))
   assert.equal(ui.saved.value.travel_auto_strategy, 'idle')
+  assert.equal(ui.saved.value.travel_auto_claim_card_rewards, true)
   assert.equal(ui.dirty.value, false)
   assert.match(ui.feedback.value, /尚未确认/)
 })
@@ -128,6 +131,7 @@ test('跨账号同步不复制启用、名单、同游、采购、消耗权限�
   assert.deepEqual(await ui.sync(['A', 'B', 'B']), [])
   assert.equal(sent.length, 1)
   assert.equal(sent[0][0], 'B')
+  assert.equal(sent[0][1].travel_auto_claim_card_rewards, false)
   assert.ok(!Object.keys(sent[0][1]).some(key => /enabled|invite|join|buy|unlock/.test(key)))
   clock.value = config.TRAVEL_ACTIVITY_END_SEC + 1
   await nextTick()

@@ -396,7 +396,10 @@ async function loadProto(): Promise<void> {
         'GetCardBookRequest', 'GetCardBookReply', 'GetDailyQuotaRequest', 'GetDailyQuotaReply',
         'CardBookCard', 'GetFriendCardCountsRequest', 'GetFriendCardCountsReply', 'ClearNewCardsRequest', 'ClearNewCardsReply',
         'CardBookChangedNotify', 'CardBookRedDotNotify', 'GiftCardRequest', 'GiftCardReply',
-        'CardGiftReceivedNotify', 'GetCardInboxRequest', 'ClaimCardGiftRequest',
+        'CardGiftReceivedNotify', 'GetCardInboxRequest', 'GetCardInboxReply', 'ClaimCardGiftRequest',
+        'RequestCardRequest', 'RequestCardReply', 'AgreeCardRequestRequest', 'AgreeCardRequestReply',
+        'RejectCardRequestRequest', 'RejectCardRequestReply',
+        'ClaimBookProgressRewardRequest', 'ClaimBookProgressRewardReply',
         'UnlockCardByFragmentRequest', 'UnlockCardByFragmentReply',
     ]) types[`CardBook${name}`] = root.lookupType(`gamepb.cardbookpb.${name}`);
     for (const name of [

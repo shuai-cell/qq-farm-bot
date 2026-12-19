@@ -1199,6 +1199,22 @@ async function handleApiCall(msg: any): Promise<void> {
                     result = await require('../services/activity-center').giftTravelCard(undefined, args[0], args[1]);
                     sendToMaster({ type: 'travel_update', reason: 'card_gift_sent' });
                     break;
+                case 'requestTravelCard':
+                    result = await require('../services/activity-center').requestTravelCard(undefined, args[0], args[1]);
+                    sendToMaster({ type: 'travel_update', reason: 'card_requested' });
+                    break;
+                case 'respondTravelCard':
+                    try {
+                        result = await require('../services/activity-center').respondTravelCard(undefined, args[0], args[1]);
+                    } finally {
+                        // 同意索要即使返回 1050009，也可能收到持卡数变化。
+                        sendToMaster({ type: 'travel_update', reason: 'card_inbox_changed' });
+                    }
+                    break;
+                case 'claimTravelCardRewards':
+                    result = await require('../services/activity-center').claimTravelCardRewards(undefined);
+                    sendToMaster({ type: 'travel_update', reason: 'card_rewards_claimed' });
+                    break;
                 case 'markTravelRedDots':
                     result = await require('../services/activity-center').markTravelRedDots(args[0]);
                     break;

@@ -82,6 +82,40 @@ const DEFAULT_FLAGS = {
     travel_auto_invite_friend_uids: [],
 };
 
+test('卡册领奖独立排程，默认关闭，已过期或更改配置时不发请求', async () => {
+    const { travelPluginConfig } = require('../dist/config/travel-activity-window');
+    const flags = { travel_auto_enabled: true, travel_auto_claim_card_rewards: true };
+    assert.equal(travelPluginConfig({}, 1796980000).travel_auto_claim_card_rewards, false);
+    assert.equal(travelPluginConfig(flags, 1796980000).travel_auto_claim_card_rewards, true);
+    assert.equal(travelPluginConfig(flags, auto.TRAVEL_ACTIVITY_END_SEC + 1).travel_auto_claim_card_rewards, false);
+    assert.equal(isTravelAutomationEnabled(flags, auto.TRAVEL_ACTIVITY_END_SEC + 1), false);
+    const h = harness(baseState({ cardBookAvailable: true, collection: { rewards: [{ state: 'claimable' }] } }));
+    await runTravelAutomation({ travel_auto_enabled: true, travel_auto_claim_pass: true }, { ...h.deps, getTravelPass: async () => ({ claimable: [] }) });
+    await runTravelAutomation(flags, { ...h.deps, isCurrent: () => false });
+    assert.deepEqual(h.names(), []);
+});
+
+test('卡册两档一次合领，检查最新状态，忽略已领、未达成和未知档位', async () => {
+    const flags = { travel_auto_enabled: true, travel_auto_claim_card_rewards: true };
+    const state = baseState({ cardBookAvailable: true, collection: { rewards: [{ state: 'claimable' }, { state: 'claimable' }] } });
+    const h = harness(state, {
+        'claim-card-rewards': () => baseState({ cardBookAvailable: true, collection: { rewards: [{ state: 'claimed' }, { state: 'locked' }, { state: 'unknown' }] } }),
+    });
+    const result = await runTravelAutomation(flags, h.deps);
+    assert.equal(result.cardRewards, 1);
+    assert.ok(h.logs.some(entry => entry.message.includes('点券×400')));
+    await runTravelAutomation(flags, h.deps);
+    assert.deepEqual(h.names(), ['claim-card-rewards']);
+    const unavailable = harness({ ...state, cardBookAvailable: false });
+    await runTravelAutomation(flags, unavailable.deps);
+    assert.deepEqual(unavailable.names(), []);
+    const stale = harness(state, { cardResult: { ok: true, skipped: true, rewards: [] } });
+    assert.equal((await runTravelAutomation(flags, stale.deps)).cardRewards, 0);
+    const failed = harness(state, { fail: ['claim-card-rewards'] });
+    assert.equal((await runTravelAutomation(flags, failed.deps)).errors, 1);
+    assert.deepEqual(failed.names(), ['claim-card-rewards']);
+});
+
 function baseState(extra = {}) {
     return {
         serverTime: 1796980000,
@@ -113,6 +147,7 @@ function harness(initial, hooks = {}) {
         claimTravelLetter: async () => record('claim-letter', { rewards: [{ id: '1005', count: 20 }] }),
         claimTravelSettle: async () => record('claim-settle', hooks.settleResult || { ok: true }),
         claimTravelPass: async () => record('claim-pass', { claimed: [1, 2], rewards: [] }),
+        claimTravelCardRewards: async () => record('claim-card-rewards', hooks.cardResult || { ok: true, rewards: [{ name: '点券', count: 400 }] }),
         buyTravelFood: async (goodsId, count) => record('buy-food', { goodsId, count }),
         placeTravelItem: async (input) => record('place-item', input),
         withdrawTravelDog: async () => record('withdraw-guard', { ok: true }),
@@ -128,6 +163,7 @@ function harness(initial, hooks = {}) {
             'claim-letter': 'claimTravelLetter',
             'claim-settle': 'claimTravelSettle',
             'claim-pass': 'claimTravelPass',
+            'claim-card-rewards': 'claimTravelCardRewards',
             'buy-food': 'buyTravelFood',
             'place-item': 'placeTravelItem',
             'withdraw-guard': 'withdrawTravelDog',

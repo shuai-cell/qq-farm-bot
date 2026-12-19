@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import api from '@/api'
-import { travelCardAskBlockReason } from '@/utils/travel-card-actions'
+import { travelCardAskBlockReason, travelCardGiftBlockReason } from '@/utils/travel-card-actions'
 import { useToastStore } from './toast'
 
 /** 川蜀纪行（宠物旅行）前端状态：独立 store，不复用活动中心快照，避免污染既有活动。 */
@@ -57,6 +57,8 @@ export interface TravelCardDto {
   /** 解锁消耗的卡牌碎片数（10 / 20 / 60） */
   cost: number
   canExchange: boolean
+  isNew: boolean
+  count: number
   city: string
   owned: boolean
   image: string
@@ -257,7 +259,8 @@ export interface TravelInviteDto {
 export interface TravelCollectionRewardDto {
   target: number
   item: TravelItemDto
-  state: 'reached_unknown' | 'claimable' | 'locked'
+  id: number
+  state: 'claimed' | 'claimable' | 'locked' | 'unknown'
 }
 
 export interface TravelActivityDto {
@@ -290,7 +293,12 @@ export interface TravelActivityDto {
   /** 仅服务端确认可写协议后开放；缺失时保持只读。 */
   cardCapabilities?: { askCard: boolean, claimGift?: boolean }
   /** available=false 时只保留收到通知的已知赠卡，不视为完整收件箱。 */
-  cardInbox?: { available: boolean, protocolSupported: boolean, gifts: TravelCardGiftDto[] }
+  cardInbox?: {
+    available: boolean
+    protocolSupported: boolean
+    gifts: TravelCardGiftDto[]
+    requests?: Array<Pick<TravelCardGiftDto, 'giftId' | 'senderUid' | 'senderName' | 'cardId'> & { acceptBlocked?: boolean }>
+  }
   /** 钱包余额：1001 金币 / 1004 钻石 / 1005 金豆豆 */
   wallet: { gold: number, diamond: number, goldBean: number }
   trip: TravelTripDto
@@ -756,20 +764,63 @@ export const useTravelStore = defineStore('travel', () => {
     }, () => load(id, true))
   }
 
-  /** 用卡牌碎片解锁明信片（CardBookService.UnlockCardByFragment）。碎片不足时服务端原文会抛出来。 */
-  function unlockCard(accountId: string, cardId: string) {
-    const id = String(accountId || '')
-    return mutate('unlockCard', async () => {
-      const response = await api.post('/api/activity-center/travel/card/unlock', { cardId }, {
-        headers: { 'x-account-id': id },
-        skipErrorToast: true,
+  function writeCard(id: string, key: string, action: string, body: Record<string, unknown>, message: (result: { skipped?: boolean, rewards?: TravelItemDto[] }) => string) {
+    if (!id || id !== travelAccount || loadedAccountId.value !== id || loading.value || error.value
+      || !activity.value?.active || activity.value.cardBookAvailable !== true)
+      return Promise.resolve(null)
+    const revision = accountRevision
+    return mutate(key, async () => {
+      const response = await api.post(`/api/activity-center/travel/card/${action}`, body, {
+        headers: { 'x-account-id': id }, skipErrorToast: true,
       } as any)
-      const result = payload<{ ok: boolean, cardId: string, name: string, cost: number }>(response)
-      toast.success(result.cost
-        ? `已用 ${result.cost} 个碎片解锁「${result.name}」`
-        : `已解锁「${result.name}」`)
+      const result = payload<{ skipped?: boolean, rewards?: TravelItemDto[] }>(response)
+      if (revision === accountRevision)
+        toast.success(message(result))
       return result
-    }, () => load(id, true))
+    }, () => load(id, true), () => {
+      // 同意索要即使收到 1050009 也可能改变库存，只重读，绝不重发。
+      void load(id, true)
+    })
+  }
+
+  function unlockCard(id: string, cardId: string) {
+    const card = activity.value?.collection.cards.find(row => row.id === cardId)
+    if (!activity.value?.bagAvailable || !card?.canExchange || card.owned || !(card.cost > 0 && activity.value.cardChip.count >= card.cost))
+      return Promise.resolve(null)
+    return writeCard(id, 'unlockCard', 'unlock', { cardId }, () => `已用 ${card.cost} 个碎片解锁「${card.name}」`)
+  }
+
+  function giftCard(id: string, cardId: string, targetUid: string) {
+    const card = activity.value?.collection.cards.find(row => row.id === cardId)
+    if (!card || travelCardGiftBlockReason(activity.value, card) || !targetUid || !cardHolders.value[cardId]?.some(row => row.uid === targetUid))
+      return Promise.resolve(null)
+    return writeCard(id, 'giftCard', 'gift', { cardId, targetUid }, () => `已赠送「${card.name}」×1`)
+  }
+
+  function respondCard(id: string, giftId: string, accept: boolean) {
+    const entry = activity.value?.cardInbox?.requests?.find(row => row.giftId === giftId)
+    const card = activity.value?.collection.cards.find(row => row.id === entry?.cardId)
+    if (!entry || (accept && (entry.acceptBlocked || travelCardGiftBlockReason(activity.value, card))))
+      return Promise.resolve(null)
+    return writeCard(id, 'respondCard', 'respond', { giftId, accept }, () => accept ? '已同意好友索要' : '已拒绝好友索要')
+  }
+
+  function clearNewCards(id: string) {
+    const cardIds = activity.value?.collection.cards.filter(card => card.isNew && card.owned).map(card => card.id)
+    if (!cardIds?.length)
+      return Promise.resolve(null)
+    return writeCard(id, 'clearNewCards', 'clear-new', { cardIds }, () => '新卡已标记为已读')
+  }
+
+  function claimCardRewards(id: string) {
+    if (!activity.value?.collection.rewards.some(row => row.state === 'claimable'))
+      return Promise.resolve(null)
+    return writeCard(id, 'claimCardRewards', 'rewards/claim', {}, (result) => {
+      if (result.skipped)
+        return '当前没有可领取的搜集奖励'
+      const items = result.rewards?.map(item => `${item.name || '道具'} ×${item.count}`).join('、')
+      return items ? `已领取 ${items}` : '搜集奖励已领取'
+    })
   }
 
   /** 好友持卡数量（只读查询，不消耗索要次数） */
@@ -793,10 +844,11 @@ export const useTravelStore = defineStore('travel', () => {
         headers: { 'x-account-id': id },
         skipErrorToast: true,
       } as any)
-      const data = payload<{ selfCount: number, holders: TravelCardHolderDto[] }>(response)
+      const data = payload<{ selfCount: number, holders: TravelCardHolderDto[], recipients?: TravelCardHolderDto[] }>(response)
       if (!Array.isArray(data?.holders))
         throw new Error('好友持卡列表读取失败，请重试')
-      const rows = data.holders
+      const own = activity.value?.collection.cards.find(card => card.id === key)?.owned
+      const rows = own && Array.isArray(data.recipients) ? data.recipients : data.holders
       if (revision !== accountRevision || token !== holderSequence)
         return null
       cardHolders.value = { ...cardHolders.value, [key]: rows }
@@ -822,10 +874,10 @@ export const useTravelStore = defineStore('travel', () => {
       return Promise.resolve(null)
     const revision = accountRevision
     return mutate('askCard', async () => {
-      const response = await api.post('/api/activity-center/travel/card/ask', { cardId, uid }, {
+      const response = await api.post('/api/activity-center/travel/card/request', { cardId, targetUid: uid }, {
         headers: { 'x-account-id': id }, skipErrorToast: true,
       } as any)
-      const result = payload<{ ok: boolean, cardId: string, uid: string }>(response)
+      const result = payload<{ ok: boolean, cardId: string, targetUid: string }>(response)
       if (revision === accountRevision)
         toast.success('索卡请求已发出，等待好友赠送')
       return result
@@ -936,6 +988,10 @@ export const useTravelStore = defineStore('travel', () => {
     unlockCard,
     loadCardHolders,
     askCard,
+    giftCard,
+    respondCard,
+    claimCardRewards,
+    clearNewCards,
     claimCardGift,
     withdrawGuardDog,
     deployGuardDog,

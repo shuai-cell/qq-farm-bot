@@ -7,7 +7,23 @@ const props = defineProps<{ activity: TravelActivityDto | null }>()
 
 const cities = computed<TravelCityDto[]>(() => props.activity?.cities ?? [])
 const discovered = computed(() => cities.value.filter(city => city.discovered).length)
-const hiddenCities = computed(() => cities.value.filter(city => city.hidden))
+const hiddenCities = computed(() => cities.value.filter(city => city.hidden && !city.discovered))
+const filters = ['全部', '已发现', '未发现', '缺明信片'] as const
+const cityFilter = ref<typeof filters[number]>('全部')
+const visibleCities = computed(() => cities.value.filter((city) => {
+  if (cityFilter.value === '已发现')
+    return city.discovered
+  if (cityFilter.value === '未发现')
+    return !city.discovered
+  if (cityFilter.value === '缺明信片')
+    return city.cards.some(card => !card.owned)
+  return true
+}))
+const availableFilters = computed(() => props.activity?.cardBookAvailable ? filters : filters.slice(0, 3))
+watch(availableFilters, (values) => {
+  if (!values.includes(cityFilter.value))
+    cityFilter.value = '全部'
+})
 const cardNames = (city: TravelCityDto) => city.cards.slice(0, 4).map(card => card.name)
 
 /** 未解锁统一用地图图集里的锁定图（彩色图只给已发现的城）。 */
@@ -101,6 +117,8 @@ function select(city: TravelCityDto) {
             :key="city.id"
             type="button"
             class="pin"
+            :aria-label="`${displayName(city)}，${city.discovered ? '已发现' : '未发现'}`"
+            :aria-pressed="selectedId === city.id"
             :class="{
               'pin--found': city.discovered,
               'pin--lock': !city.discovered,
@@ -143,7 +161,9 @@ function select(city: TravelCityDto) {
             </div>
             <p v-if="selected.firstDiscoveredAt" class="detail__desc">
               首次发现：{{ new Date(selected.firstDiscoveredAt * 1000).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) }}
-              <template v-if="selected.visitCount"> · 到访 {{ selected.visitCount }} 次</template>
+              <template v-if="selected.visitCount">
+                · 到访 {{ selected.visitCount }} 次
+              </template>
             </p>
             <p class="detail__desc">
               {{ selected.hidden && !selected.discovered ? '隐藏地点，首次到访后揭晓。' : selected.desc }}
@@ -172,12 +192,22 @@ function select(city: TravelCityDto) {
       </aside>
     </div>
 
+    <div v-if="cities.length" class="city-filters" role="group" aria-label="筛选城市列表">
+      <strong>城市列表 · {{ visibleCities.length }}</strong>
+      <button v-for="filter in availableFilters" :key="filter" type="button" :aria-pressed="cityFilter === filter" @click="cityFilter = filter">
+        {{ filter }}
+      </button>
+    </div>
+    <p v-if="cities.length && !visibleCities.length" class="empty-line">
+      没有符合条件的城市
+    </p>
     <div class="cities">
       <button
-        v-for="city in cities"
+        v-for="city in visibleCities"
         :key="city.id"
         type="button"
         class="city"
+        :aria-pressed="selectedId === city.id"
         :class="{
           'city--found': city.discovered,
           'city--hidden': city.hidden && !city.discovered,
@@ -321,7 +351,9 @@ function select(city: TravelCityDto) {
   box-shadow:
     0 0 0 1px rgb(150 116 66 / 26%),
     0 5px 14px rgb(60 42 18 / 26%);
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
 }
 .pin__fallback {
   display: grid;
@@ -479,6 +511,42 @@ function select(city: TravelCityDto) {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.city-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  color: var(--ui-ink);
+  font-size: 14px;
+}
+.city-filters strong {
+  margin-right: auto;
+}
+.city-filters button {
+  font-size: 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-border);
+  color: var(--ui-muted);
+  background: var(--ui-surface);
+  cursor: pointer;
+}
+.city-filters button:hover,
+.city-filters button[aria-pressed='true'] {
+  border-color: var(--ui-primary);
+  color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+}
+@container pet-travel (max-width: 420px) {
+  .city-filters strong {
+    width: 100%;
+  }
+  .city-filters button {
+    flex: 1;
+    padding-inline: 2px;
+    white-space: nowrap;
+  }
+}
 .cities {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(258px, 1fr));
@@ -494,7 +562,10 @@ function select(city: TravelCityDto) {
   box-shadow: var(--ui-shadow-sm);
   text-align: left;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
 }
 .city:hover {
   transform: translateY(-2px);

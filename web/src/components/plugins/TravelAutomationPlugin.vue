@@ -144,7 +144,7 @@ const rules = [
   ['同游协同', '出发前优先接受有效邀请，没有合适邀请再单游。指定名单按同系统优先账号、其他好友的顺序处理；名单限制仅在选择对应模式时生效。'],
   ['等待指定好友', '邀请必须在本人出发后发送：指定好友空闲时正常出发并立即邀请；好友旅行剩余严格小于 1 小时则等待，剩余等于或超过 1 小时则自行出发并邀请。好友状态读取失败时暂缓出发。'],
   ['窗口补邀', '单游出发后立即向已配置且可邀请的好友发邀，首小时内继续补邀。已有同行者或邀请窗口关闭即停止。'],
-  ['旅行纪念', '只有卡册、背包和成本均已确认，且所选卡片仍未收录时才会尝试兑换。领取或兑换失败后请核对日志。'],
+  ['旅行纪念', '搜集奖励按不同卡片种类计算，一次合领所有可领档位。指定缺卡兑换单独设置，只有卡册、背包和成本均已确认才会尝试。赠送、索要及处理好友请求需手动确认。'],
 ]
 useUnsavedEditGuard(dirty)
 function canLeave() {
@@ -339,6 +339,7 @@ async function confirmSync() {
             <div class="line">
               <h3>旅行纪念</h3><span v-if="snapshot?.bagAvailable && !tripError">持有 {{ snapshot.cardChip.count }} 碎片</span>
             </div>
+            <TravelOption v-model="draft.travel_auto_claim_card_rewards" :disabled="!editable" label="自动领取卡册搜集奖励" hint="每轮合领所有已达成的未领档位。无需自动出游，领取不消耗碎片。" />
             <div class="field">
               <span>用碎片解锁指定缺卡</span><NSelect v-model:value="draft.travel_auto_unlock_card_id" filterable :options="cardOptions" :disabled="!editable" aria-label="用碎片解锁指定缺卡" />
             </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { TravelActivityDto, TravelCardDto, TravelCardHolderDto, TravelCollectionDto, TravelDiaryDto } from '@/stores/travel'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { travelCardAskBlockReason } from '@/utils/travel-card-actions'
+import { travelCardAskBlockReason, travelCardGiftBlockReason } from '@/utils/travel-card-actions'
 import { travelAsset } from './assets'
 
 const props = defineProps<{
@@ -20,6 +20,10 @@ const emit = defineEmits<{
   'load-holders': [string]
   'ask-card': [cardId: string, uid: string]
   'claim-gift': [giftId: string]
+  'gift-card': [cardId: string, uid: string]
+  'respond-card': [giftId: string, accept: boolean]
+  'claim-rewards': []
+  'clear-new': []
 }>()
 
 /** 旅行纪念两个分册：明信片册 / 文创藏品（游戏里就是这两个 tab） */
@@ -41,7 +45,14 @@ function openCollection(item: TravelCollectionDto) {
 }
 /** 点开的游历日记：存下标，配合 diaries 做上一封/下一封 */
 const diaryIndex = ref(-1)
-const diaries = computed<TravelDiaryDto[]>(() => props.activity?.diaries ?? [])
+const diaryFilter = ref<'all' | 'together' | 'solo'>('all')
+const diaryFilters = { all: '全部', together: '好友同游', solo: '独自游历' }
+const diaryError = computed(() => props.activity?.warnings?.includes('游历日记读取失败'))
+const diaryGroups = computed(() => {
+  const all = props.activity?.diaries ?? []
+  return { all, together: all.filter(entry => entry.together), solo: all.filter(entry => !entry.together) }
+})
+const diaries = computed<TravelDiaryDto[]>(() => diaryGroups.value[diaryFilter.value])
 function openDiary(index: number) {
   diaryIndex.value = index
   pickedCardId.value = ''
@@ -57,6 +68,11 @@ function closeDetail() {
   pickedCollection.value = null
   diaryIndex.value = -1
 }
+watch([() => props.section, tab, diaryFilter], closeDetail)
+watch(() => props.activity, (current) => {
+  if (!current)
+    closeDetail()
+})
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Escape')
     closeDetail()
@@ -88,8 +104,25 @@ const pickedCard = computed<TravelCardDto | null>(() => (
 ))
 const owned = computed(() => props.activity?.collection.owned ?? 0)
 const total = computed(() => props.activity?.collection.total ?? 0)
-const visibleCards = computed(() => (expanded.value ? cards.value : cards.value.slice(0, PREVIEW)))
-const hiddenCount = computed(() => Math.max(0, total.value - PREVIEW))
+const filter = ref<'all' | 'missing' | 'exchange' | 'gift'>('all')
+const groups = computed(() => ({
+  all: cards.value,
+  missing: cards.value.filter(card => !card.owned),
+  exchange: cards.value.filter(card => !card.owned && card.canExchange && card.cost > 0 && props.activity?.bagAvailable && fragmentCount.value >= card.cost),
+  gift: cards.value.filter(card => card.owned && card.count > 1),
+}))
+const filters = { all: '全部', missing: '未收录', exchange: '可兑换', gift: '有多张' }
+const visibleCards = computed(() => (expanded.value ? groups.value[filter.value] : groups.value[filter.value].slice(0, PREVIEW)))
+const hiddenCount = computed(() => Math.max(0, groups.value[filter.value].length - PREVIEW))
+const unreadCount = computed(() => cards.value.filter(card => card.owned && card.isNew).length)
+const claimable = computed(() => props.activity?.collection.rewards.filter(row => row.state === 'claimable').length ?? 0)
+const busy = computed(() => !!props.disabled || !props.activity?.active || props.activity.cardBookAvailable !== true
+  || Object.entries(props.pending || {}).some(([key, pending]) => pending && !key.startsWith('cardHolders:')))
+const requests = computed(() => props.cardInbox?.requests ?? [])
+const cardById = (id: string) => cards.value.find(card => card.id === id)
+const giftReason = (id: string) => travelCardGiftBlockReason(props.activity, cardById(id))
+const search = ref('')
+watch(pickedCardId, () => { search.value = '' })
 const pickedDiary = computed<TravelDiaryDto | null>(() => diaries.value[diaryIndex.value] ?? null)
 /** 日记时间：服务端给 Unix 秒，按浏览器本地时区显示成 2026.12.11 18:20 */
 function diaryTime(ts: number) {
@@ -118,7 +151,10 @@ const holders = computed<TravelCardHolderDto[]>(() => {
   const card = pickedCard.value
   if (!card)
     return []
-  return props.cardHolders?.[card.id] ?? []
+  const rows = props.cardHolders?.[card.id] ?? []
+  const query = search.value.trim().toLowerCase()
+  return rows.filter(row => !query || row.uid.includes(query) || holderName(row.uid).toLowerCase().includes(query))
+    .sort((a, b) => card.owned ? a.count - b.count : b.count - a.count)
 })
 const holdersLoading = computed(() => !!props.pending?.[`cardHolders:${pickedCardId.value}`])
 const holderError = computed(() => props.holderErrors?.[pickedCardId.value] || '')
@@ -127,7 +163,7 @@ const unlocking = computed(() => !!props.pending?.unlockCard)
 const asking = computed(() => !!props.pending?.askCard)
 function askReason(holder?: TravelCardHolderDto) {
   return travelCardAskBlockReason(props.activity, pickedCard.value, holder, {
-    disabled: props.disabled,
+    disabled: busy.value,
     holdersKnown: holdersKnown.value,
     holdersLoading: holdersLoading.value,
     holderError: holderError.value,
@@ -159,7 +195,7 @@ function holderName(uid: string) {
 }
 
 function canUnlock(card: TravelCardDto) {
-  return !props.disabled && props.activity?.active && props.activity.cardBookAvailable === true
+  return !busy.value && props.activity?.active && props.activity.cardBookAvailable === true
     && props.activity.bagAvailable === true && !card.owned && card.canExchange && card.cost > 0 && fragmentCount.value >= card.cost
 }
 function fragPercent(card: TravelCardDto) {
@@ -168,6 +204,8 @@ function fragPercent(card: TravelCardDto) {
   return Math.min(100, Math.round((fragmentCount.value / card.cost) * 100))
 }
 function unlockLabel(card: TravelCardDto) {
+  if (!props.activity?.cardBookAvailable || !props.activity.bagAvailable)
+    return '卡册或背包未读取'
   if (card.owned)
     return '已收录'
   if (!card.canExchange)
@@ -214,9 +252,15 @@ function stars(count: number) {
             <div class="panel__title">
               <h3>游历日记</h3>
             </div>
-            <span class="panel__count">{{ diaries.length }} 条</span>
+            <span class="panel__count">{{ diaryError ? '待刷新' : `${diaries.length} 条` }}</span>
           </header>
-          <div v-if="diaries.length" class="diary-list">
+          <div v-if="diaryGroups.all.length" class="book-filters" role="group" aria-label="按游历方式筛选日记">
+            <button v-for="(label, key) in diaryFilters" :key="key" type="button" :aria-pressed="diaryFilter === key" @click="diaryFilter = key">
+              {{ label }} {{ diaryGroups[key].length }}
+            </button>
+          </div>
+          <p v-if="diaryError" role="alert" class="hint">游历日记读取失败，请刷新重试。</p>
+          <div v-else-if="diaries.length" class="diary-list">
             <button
               v-for="(diary, index) in diaries"
               :key="diary.createdAt"
@@ -239,8 +283,14 @@ function stars(count: number) {
           </div>
           <div v-else class="diary-empty">
             <span class="diary-empty__mark">♪</span>
-            <b>还没有日记</b>
-            <p>宠物第一次归家后，旅行足迹会出现在这里。</p>
+            <template v-if="diaryGroups.all.length">
+              <b>暂无{{ diaryFilters[diaryFilter] }}日记</b>
+              <button class="holders__retry" type="button" @click="diaryFilter = 'all'">查看全部日记</button>
+            </template>
+            <template v-else>
+              <b>还没有日记</b>
+              <p>宠物第一次归家后，旅行足迹会出现在这里。</p>
+            </template>
           </div>
         </section>
       </aside>
@@ -272,6 +322,21 @@ function stars(count: number) {
 
     <div v-if="tab === 'cards'" class="memory__body">
     <div class="memory__main">
+      <p v-if="cardInbox && !cardInbox.available" class="hint" role="status">收件箱数据不完整，请刷新后核对。</p>
+      <section v-if="requests.length" class="panel gifts">
+        <header class="panel__head panel__head--tight">
+          <div class="panel__title"><h3>好友索要</h3><p>同意将赠出 1 张，至少保留 1 张。</p></div>
+          <span class="panel__count">{{ requests.length }} 条</span>
+        </header>
+        <article v-for="req in requests" :key="req.giftId" class="gift-row request-row">
+          <span class="gift-row__info">
+            <b>{{ req.senderName || holderName(req.senderUid) }} · {{ cardById(req.cardId)?.name || req.cardId }}</b>
+            <small>{{ req.acceptBlocked ? '已尝试同意，请核对库存，勿重复赠送' : giftReason(req.cardId) || `持有 ${cardById(req.cardId)?.count} 张` }}</small>
+          </span>
+          <button type="button" class="holders__retry" :disabled="busy" @click="emit('respond-card', req.giftId, false)">拒绝</button>
+          <button type="button" class="holders__ask" :disabled="busy || req.acceptBlocked || !!giftReason(req.cardId)" @click="emit('respond-card', req.giftId, true)">同意赠送</button>
+        </article>
+      </section>
       <section v-if="cardInbox?.gifts?.length" class="panel gifts">
         <header class="panel__head panel__head--tight">
           <div class="panel__title"><h3>好友赠卡</h3><p>{{ cardInbox.available ? '待处理的赠卡' : '收到通知的赠卡记录；列表可能不完整' }}</p></div>
@@ -287,10 +352,10 @@ function stars(count: number) {
         <header class="panel__head">
           <div class="panel__title">
             <h3>四川图鉴</h3>
-            <p>先看看旅途中可能遇见的明信片。</p>
+            <p>未收录的卡可用碎片兑换或向好友索要，多余的卡可赠送。</p>
           </div>
           <div class="panel__stat">
-            <b>{{ owned }}</b><i>/</i><span>{{ total }} 种</span>
+            <b>{{ activity?.cardBookAvailable ? owned : '—' }}</b><i>/</i><span>{{ total }} 种</span>
           </div>
         </header>
 
@@ -309,9 +374,16 @@ function stars(count: number) {
             <small>{{ cardChip.desc || '用于兑换川蜀获取的明信片卡牌。' }}</small>
             <small v-if="costRange" class="chip__cost">解锁一张需 {{ costRange }} 碎片</small>
           </div>
-          <span class="chip__count">持有 <b>{{ cardChip.count }}</b></span>
+          <span class="chip__count">持有 <b>{{ activity?.bagAvailable ? cardChip.count : '—' }}</b></span>
         </div>
-
+        <div class="book-filters" aria-label="明信片筛选">
+          <button v-for="(label, key) in filters" :key="key" type="button" :aria-pressed="filter === key" @click="filter = key; expanded = false">
+            {{ label }} {{ activity?.cardBookAvailable && (key !== 'exchange' || activity.bagAvailable) ? groups[key].length : '—' }}
+          </button>
+          <button v-if="unreadCount" type="button" :disabled="busy" @click="emit('clear-new')">
+            {{ pending?.clearNewCards ? '标记中…' : `标记 ${unreadCount} 张新卡为已读` }}
+          </button>
+        </div>
         <div class="cards">
           <article
             v-for="card in visibleCards"
@@ -337,16 +409,16 @@ function stars(count: number) {
               <span class="card__stars">{{ stars(card.star) }}</span>
             </div>
             <div class="card__meta">
-              <b>{{ card.name }}</b>
+              <b><small v-if="card.isNew" class="card__new">新</small>{{ card.name }}</b>
               <span class="card__line">
                 <span class="card__city">{{ card.city || '四川' }}</span>
                 <span class="card__stars-text">{{ stars(card.star) }}</span>
               </span>
-              <span class="card__state">{{ card.owned ? '已收录' : `碎片 ${card.cost}` }}</span>
+              <span class="card__state">{{ !activity?.cardBookAvailable ? '状态未知' : card.owned ? (card.count > 1 ? `可赠送 · ×${card.count}` : '已收录') : card.canExchange && card.cost > 0 ? `${canUnlock(card) ? '可兑换' : '碎片'} ${card.cost}` : '未收录' }}</span>
             </div>
           </article>
-          <div v-if="!cards.length" class="empty">
-            还没有拿到图鉴数据
+          <div v-if="!visibleCards.length" class="empty">
+            {{ !activity?.cardBookAvailable || (filter === 'exchange' && !activity.bagAvailable) ? '暂时无法读取卡册或背包' : '暂无符合条件的明信片' }}
           </div>
         </div>
 
@@ -361,10 +433,13 @@ function stars(count: number) {
       <section class="panel">
         <header class="panel__head panel__head--tight">
           <div class="panel__title">
-            <h3>收集奖励</h3>
-            <p>这里只看门槛与领取状态。</p>
+            <h3>搜集奖励</h3>
+            <p>已收录 {{ activity?.cardBookAvailable ? owned : '—' }} / {{ total }} 种明信片</p>
           </div>
         </header>
+        <button type="button" class="book-claim" :disabled="busy || !claimable" @click="emit('claim-rewards')">
+          {{ pending?.claimCardRewards ? '领取中…' : claimable ? `一键领取 · ${claimable} 档` : !activity?.cardBookAvailable ? '待刷新' : '暂无可领取奖励' }}
+        </button>
         <ul class="rewards">
           <li v-for="row in activity?.collection.rewards ?? []" :key="row.target" class="rewards__row">
             <span class="rewards__icon">
@@ -377,7 +452,7 @@ function stars(count: number) {
             </div>
             <div class="rewards__need">
               <b>{{ row.target }} 种</b>
-              <small>{{ row.state === 'reached_unknown' ? '已达门槛（领取状态未知）' : row.state === 'claimable' ? '可领取' : '未达成' }}</small>
+              <small :data-state="row.state">{{ row.state === 'claimed' ? '已领取' : row.state === 'claimable' ? '可领取' : row.state === 'locked' ? `还差 ${Math.max(0, row.target - owned)} 种` : '状态未知' }}</small>
             </div>
           </li>
         </ul>
@@ -464,7 +539,7 @@ function stars(count: number) {
             </p>
 
             <!-- 碎片进度：解锁这张卡要多少、现在有多少 -->
-            <div class="frag">
+            <div v-if="!pickedCard.owned && activity?.bagAvailable && pickedCard.canExchange" class="frag">
               <div class="frag__head">
                 <span>卡牌碎片 · 川蜀</span>
                 <b>{{ fragmentCount }}<i>/{{ pickedCard.cost || '—' }}</i></b>
@@ -474,7 +549,7 @@ function stars(count: number) {
               </div>
             </div>
 
-            <div class="acts">
+            <div v-if="!pickedCard.owned" class="acts">
               <button
                 type="button"
                 class="act act--main"
@@ -483,30 +558,32 @@ function stars(count: number) {
               >
                 {{ unlocking ? '解锁中…' : unlockLabel(pickedCard) }}
               </button>
-              <span class="act act--ghost act--locked" :title="askReason()">索要{{ quota ? `（余 ${quota.askLeft}）` : '' }} · {{ askReason() || '选择好友' }}</span>
             </div>
+            <p v-else class="sview__quota">持有 {{ pickedCard.count }} 张 · {{ giftReason(pickedCard.id) || '每次赠出 1 张' }}</p>
 
             <!-- 好友持卡：谁有这张卡，索要前先看这里 -->
             <div class="holders">
               <div class="holders__head">
-                <span>好友持卡</span>
+                <span>{{ pickedCard.owned ? '赠送给好友' : '向好友索要' }}</span>
                 <b v-if="!holdersLoading && holdersKnown">{{ holders.length }} 人</b>
                 <b v-else>查询中…</b>
                 <button type="button" class="holders__retry" :disabled="disabled || holdersLoading || asking" @click="emit('load-holders', pickedCard.id)">刷新</button>
               </div>
+              <input v-if="holdersKnown" v-model="search" class="friend-search" type="search" placeholder="搜索好友昵称或 UID" aria-label="搜索好友昵称或 UID">
               <ul v-if="holders.length" class="holders__list">
                 <li v-for="row in holders" :key="row.uid" class="holders__row">
                   <span class="holders__avatar" :style="{ background: holderTone(row.uid) }">{{ holderName(row.uid).slice(0, 1) }}</span>
-                  <span class="holders__name">{{ holderName(row.uid) }}</span>
+                  <span class="holders__name" :title="`UID ${row.uid}`">{{ holderName(row.uid) }}</span>
                   <span class="holders__count">×{{ row.count }}</span>
-                  <button type="button" class="holders__ask" :disabled="!!askReason(row)" :title="askReason(row) || `向${holderName(row.uid)}索要这张明信片`" @click="ask(row)">{{ asking ? '发送中…' : '索要' }}</button>
+                  <button v-if="pickedCard.owned" type="button" class="holders__ask" :disabled="busy || holdersLoading || !!holderError || !!giftReason(pickedCard.id)" @click="emit('gift-card', pickedCard.id, row.uid)">{{ pending?.giftCard ? '赠送中…' : '赠送' }}</button>
+                  <button v-else type="button" class="holders__ask" :disabled="!!askReason(row)" :title="askReason(row) || `向${holderName(row.uid)}索要这张明信片`" @click="ask(row)">{{ asking ? '发送中…' : '索要' }}</button>
                 </li>
               </ul>
               <p v-if="holderError" class="holders__empty" role="alert">{{ holderError }}</p>
               <p v-else-if="!holdersLoading && holdersKnown && !holders.length" class="holders__empty">
-                暂时没有好友持有这张明信片
+                {{ search ? '未找到匹配的好友' : pickedCard.owned ? '暂无可选好友' : '暂时没有好友持有这张明信片' }}
               </p>
-              <p v-if="askReason(holders[0])" class="holders__empty">{{ askReason(holders[0]) }}</p>
+              <p v-if="!pickedCard.owned && holders.length && askReason(holders[0])" class="holders__empty">{{ askReason(holders[0]) }}</p>
             </div>
 
             <p class="sview__quota">
@@ -1800,5 +1877,52 @@ function stars(count: number) {
 .dview__foot span {
   font-size: 10.5px;
   color: #a08a6b;
+}
+.book-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.book-filters button,
+.friend-search,
+.book-claim {
+  padding: 8px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: var(--ui-bg-soft);
+  color: var(--ui-ink);
+  font-size: 12px;
+}
+.book-filters button { cursor: pointer; }
+.friend-search, .book-claim {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 10px;
+}
+.book-claim:enabled,
+.book-filters button[aria-pressed="true"] {
+  background: #206858;
+  color: white;
+  cursor: pointer;
+  font-weight: 700;
+}
+.book-claim:disabled { color: var(--ui-muted); }
+.rewards__need small[data-state="claimable"] { color: var(--chuanshu-accent); font-weight: 750; }
+.rewards__row:has([data-state="claimable"]) { background: color-mix(in srgb, var(--chuanshu-jade) 12%, transparent); }
+.request-row { flex-wrap: wrap; }
+.request-row .gift-row__info { min-width: 130px; }
+.request-row .gift-row__info small { white-space: normal; }
+@media (max-width: 640px) {
+  .memory__side:has(.book-claim:enabled) { order: -1; }
+  .holders__ask, .holders__retry { min-height: 34px; }
+}
+.card__new {
+  margin-right: 4px;
+  padding: 1px 4px;
+  border-radius: 5px;
+  color: var(--ui-primary);
+  background: var(--ui-primary-soft);
+  font-size: 11px;
 }
 </style>

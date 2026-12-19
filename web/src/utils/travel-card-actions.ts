@@ -1,5 +1,16 @@
 import type { TravelActivityDto, TravelCardDto, TravelCardHolderDto } from '@/stores/travel'
 
+export function travelCardGiftBlockReason(activity: TravelActivityDto | null, card?: TravelCardDto | null): string {
+  if (!activity?.active || activity.cardBookAvailable !== true)
+    return '请先刷新卡册'
+  if (!card?.owned || !Number.isSafeInteger(card.count) || card.count < 2)
+    return '需保留 1 张，暂无多余卡片'
+  const remaining = activity.cardQuota?.giveLeft
+  if (!Number.isInteger(remaining) || Number(remaining) < 0)
+    return '今日赠送额度尚未确认'
+  return remaining === 0 ? '今日赠送次数已用完' : ''
+}
+
 /** 保持组件入口与 store 写入校验一致；未知额度、未知名单和旧快照一律只读。 */
 export function travelCardAskBlockReason(
   activity: TravelActivityDto | null,

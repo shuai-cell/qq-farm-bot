@@ -19,6 +19,7 @@ const TRAVEL_AUTOMATION_KEYS = [
     'travel_auto_claim_letter',
     'travel_auto_claim_settle',
     'travel_auto_claim_pass',
+    'travel_auto_claim_card_rewards',
     'travel_auto_start_trip',
     'travel_auto_invite',
 ] as const;
@@ -298,7 +299,7 @@ async function runTravelAutomation(automation: any, deps: any): Promise<any> {
         skipLogged.set(key, day);
         tlog(message, 'skip', { action: key, ...meta });
     };
-    const summary: any = { letters: 0, settle: 0, pass: 0, bought: 0, trip: 0, guard: 0, invites: 0, cards: 0, errors: 0 };
+    const summary: any = { letters: 0, settle: 0, pass: 0, bought: 0, trip: 0, guard: 0, invites: 0, cards: 0, cardRewards: 0, errors: 0 };
     let state: any;
     const enabled = () => isTravelAutomationEnabled(automation, getServerTimeSec())
         && state?.active !== false && (!deps.isCurrent || deps.isCurrent());
@@ -405,6 +406,22 @@ async function runTravelAutomation(automation: any, deps: any): Promise<any> {
 
     if (!state || !enabled()) return { skipped: true, reason: 'state-changed', ...summary };
 
+    // 兑换后使用刷新过的卡册。服务端一次合领所有已达成档位，物品数不等于档位数。
+    if (automation.travel_auto_claim_card_rewards === true) {
+        const rewards = state.collection?.rewards;
+        if (state.cardBookAvailable !== true || !Array.isArray(rewards)) {
+            skip('card-book-unavailable', '卡册状态不可用，暂不领取搜集奖励');
+        } else if (rewards.some(row => row?.state === 'claimable')) {
+            const result = await run('领取卡册搜集奖励', 'claim-card-rewards', () => deps.claimTravelCardRewards());
+            if (result && !result.skipped) {
+                summary.cardRewards++;
+                const items = (result.rewards || []).map((item: any) => `${item.name || item.id}×${item.count}`).join('、');
+                tlog(`已领取卡册搜集奖励${items ? `，获得 ${items}` : ''}`, 'success', { action: 'claim-card-rewards' });
+                await pause(STEP_SPACER_MS);
+            }
+        }
+    }
+
     // 自动出游、同游加入共用同一准备/选狗/换岗/PlaceItem 单轮。
     if (automation.travel_auto_start_trip === true) {
         const traveling = isTraveling(state);
@@ -449,7 +466,7 @@ async function runTravelAutomation(automation: any, deps: any): Promise<any> {
         }
     }
 
-    tlog(`宠物旅行自动化本轮结束：领信 ${summary.letters}、结算 ${summary.settle}、战令 ${summary.pass}、购买 ${summary.bought}、出发 ${summary.trip}、邀请 ${summary.invites}、换岗 ${summary.guard}、解锁 ${summary.cards}、异常 ${summary.errors}`,
+    tlog(`宠物旅行自动化本轮结束：领信 ${summary.letters}、结算 ${summary.settle}、战令 ${summary.pass}、购买 ${summary.bought}、出发 ${summary.trip}、邀请 ${summary.invites}、换岗 ${summary.guard}、解锁 ${summary.cards}、搜集领奖 ${summary.cardRewards}、异常 ${summary.errors}`,
         summary.errors ? 'error' : 'ok', summary);
     return { skipped: false, ...summary };
 }
@@ -587,6 +604,7 @@ async function runTravelTick(scheduler: any, isReady: () => boolean): Promise<vo
                 claimTravelLetter: () => service.claimTravelLetter(),
                 claimTravelSettle: () => service.claimTravelSettle(),
                 claimTravelPass: () => service.claimTravelPass(),
+                claimTravelCardRewards: () => service.claimTravelCardRewards(undefined),
                 buyTravelFood: (goodsId: unknown, count: unknown) => service.buyTravelFood(undefined, goodsId, count),
                 placeTravelItem: (input: any) => service.placeTravelItem(undefined, input),
                 withdrawTravelDog: () => service.withdrawTravelDog(),

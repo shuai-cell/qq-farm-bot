@@ -47,6 +47,9 @@ async function loadTypes() {
         'GetDailyQuotaRequest', 'GetFriendCardCountsRequest', 'GetFriendCardCountsReply', 'ClearNewCardsRequest', 'ClearNewCardsReply',
         'GiftCardRequest', 'GiftCardReply', 'CardBookChangedNotify', 'CardBookRedDotNotify',
         'GetCardBookReply', 'GetDailyQuotaReply', 'CardGiftReceivedNotify', 'GetCardInboxRequest', 'ClaimCardGiftRequest',
+        'GetCardInboxReply', 'RequestCardRequest', 'RequestCardReply', 'AgreeCardRequestRequest', 'AgreeCardRequestReply',
+        'RejectCardRequestRequest', 'RejectCardRequestReply', 'ClaimBookProgressRewardRequest', 'ClaimBookProgressRewardReply',
+        'UnlockCardByFragmentRequest', 'UnlockCardByFragmentReply',
     ]) types[`CardBook${name}`] = root.lookupType(`gamepb.cardbookpb.${name}`);
     // 收回守护宠物用的是 DogService 的类型，key 不加 Travel 前缀
     for (const name of [
@@ -64,7 +67,7 @@ const decode = (types, name, body) => types[`Travel${name}`].toObject(
 );
 
 /** 把 DTO 从依赖里解耦：只需要 sendMsgAsync 回放 fixture，其余给最小实现。 */
-function buildHarness(types, replies, errors = {}, now = 1796960000) {
+function buildHarness(types, replies, errors = {}, now = 1796960000, items = []) {
     const sent = [];
     const service = createTravelService({
         types,
@@ -77,7 +80,7 @@ function buildHarness(types, replies, errors = {}, now = 1796960000) {
             const body_ = typeof replySource === 'function' ? replySource(sent) : replySource;
             return { body: hex(body_), meta: { error_code: 0 } };
         },
-        getBag: async () => ({ items: [] }),
+        getBag: async () => ({ items }),
         getBagItems: (bag) => bag.items || [],
         getServerTimeSec: () => now,
         int64String: (value) => (value == null ? '0' : String(value)),
@@ -1047,8 +1050,104 @@ test('卡册通知只暂存待领取 UUID；ClaimCardGift 用 UUID 并以卡册�
     await assert.rejects(service.claimTravelCardGift(undefined, giftId), /未在当前通知中确认/);
 });
 
-test('AskCard capability stays absent while the request contract is unverified', async () => {
+test('索卡使用独立 UUID，保留无卡赠送目标并遵守每日限额', async () => {
     const types = await loadTypes();
-    const { service } = buildHarness(types, replies);
-    assert.equal(typeof service.askTravelCard, 'undefined');
+    const data = {
+        ...replies, GetDailyQuota: '08031001', RequestCard: '',
+        GetFriendCardCounts: pack(types.CardBookGetFriendCardCountsReply, {
+            counts: [{ uid: 10001, count: 2, owned: 1 }, { uid: 10002 }],
+        }),
+    };
+    const { service, sent } = buildHarness(types, data);
+    assert.equal((await service.getTravelActivity()).cardCapabilities.askCard, true);
+    const counts = await service.getTravelCardHolders('1700001');
+    assert.deepEqual(counts.recipients.map(row => row.uid), ['10001', '10002']);
+    await assert.rejects(service.requestTravelCard(undefined, '10002', '1700001'), /未持有/);
+    await service.requestTravelCard(undefined, '10001', '1700001');
+    const request = types.CardBookRequestCardRequest.decode(sent.at(-1).body);
+    assert.match(request.uuid, /^[a-f0-9-]{36}$/);
+    assert.deepEqual([String(request.target_uid), String(request.card_id)], ['10001', '1700001']);
+    data.GetDailyQuota = '';
+    await assert.rejects(service.requestTravelCard(undefined, '10001', '1700001'), /次数已用完/);
+    assert.equal(sent.filter(r => r.method === 'RequestCard').length, 1);
+});
+
+test('索要和赠卡隔离，同意失败 1050009 后阻止再次同意，允许用原 UUID 拒绝', async () => {
+    const types = await loadTypes();
+    const uuid = '00000000-0000-4000-8000-000000000001';
+    const request = { uuid, field_2: 2, sender_uid: 12345, card_id: 1700001 };
+    const gift = { ...request, field_2: 1, uuid: uuid.replace(/1$/, '2') };
+    const data = {
+        GetDailyQuota: '080110011801', RejectCardRequest: '',
+        GetCardInbox: pack(types.CardBookGetCardInboxReply, { entries: [request, gift] }),
+        GetCardBook: pack(types.CardBookGetCardBookReply, { cards: [{ card_id: 1700001, count: 2 }] }),
+    };
+    const { service, sent } = buildHarness(types, data, { AgreeCardRequest: { code: 1050009, message: '对方今日收取次数已达上限' } });
+    const inbox = await service.getTravelCardInbox();
+    assert.deepEqual(inbox.gifts.map(r => r.giftId), [gift.uuid]);
+    assert.deepEqual(inbox.requests.map(r => r.giftId), [uuid]);
+    await assert.rejects(service.respondTravelCard(undefined, gift.uuid, true), /失效/);
+    await assert.rejects(service.respondTravelCard(undefined, uuid, 'false'), /无效/);
+    await assert.rejects(service.respondTravelCard(undefined, uuid, true), /1050009/);
+    await assert.rejects(service.respondTravelCard(undefined, uuid, true), /已提交/);
+    await service.respondTravelCard(undefined, uuid, false);
+    assert.deepEqual(sent.filter(row => /^(Agree|Reject)CardRequest$/.test(row.method)).map(row => row.body.toString('hex')),
+        Array(2).fill('0a24' + Buffer.from(uuid).toString('hex')));
+    data.GetCardInbox = pack(types.CardBookGetCardInboxReply, { entries: [gift, { ...request, uuid: gift.uuid }] });
+    const conflict = await service.getTravelCardInbox();
+    assert.equal(conflict.gifts.length + conflict.requests.length, 0);
+});
+
+test('无通知也可手动领取收件箱赠卡，已确认入册的旧消息不能重复领取', async () => {
+    const types = await loadTypes();
+    const uuid = '00000000-0000-4000-8000-000000000003';
+    const gift = { uuid, field_2: 1, sender_uid: 12345, card_id: 1700001 };
+    let count = 1;
+    const { service, sent } = buildHarness(types, {
+        GetCardInbox: pack(types.CardBookGetCardInboxReply, { entries: [gift] }),
+        GetCardBook: () => pack(types.CardBookGetCardBookReply, { cards: [{ card_id: 1700001, count }] }),
+        ClaimCardGift: () => { count++; return ''; },
+    });
+    assert.equal((await service.claimTravelCardGift(undefined, uuid)).confirmed, true);
+    service.rememberTravelCardGift(gift);
+    assert.equal((await service.getTravelCardInbox()).gifts.length, 0);
+    await assert.rejects(service.claimTravelCardGift(undefined, uuid), /已提交领取/);
+    assert.equal(sent.filter(row => row.method === 'ClaimCardGift').length, 1);
+});
+
+test('单档和两档奖励复用 08001001，合并点券，回读已领后不再发送', async () => {
+    const types = await loadTypes();
+    const cards = require('../src/activity-data/travel-2026122501.json').cards.slice(0, 10).map(row => ({ card_id: row.id, count: 10 }));
+    for (const firstClaimed of [false, true]) {
+        const before = pack(types.CardBookGetCardBookReply, { cards }) + (firstClaimed ? '12050801120101' : '');
+        const data = {
+            ...replies, GetCardBook: before,
+            ClaimBookProgressReward: '0a1108ea0710' + (firstClaimed ? 'c801' : '9003') + '188092b8c398feffffff011206080112020102',
+        };
+        const { service, sent } = buildHarness(types, data);
+        const view = await service.getTravelActivity();
+        assert.deepEqual(view.collection.rewards.map(r => r.state), [firstClaimed ? 'claimed' : 'claimable', 'claimable', 'locked', 'locked', 'locked']);
+        const result = await service.claimTravelCardRewards();
+        assert.deepEqual(result.claimedIds, [1, 2]);
+        assert.equal(result.rewards[0].count, firstClaimed ? '200' : '400');
+        data.GetCardBook = pack(types.CardBookGetCardBookReply, { cards }) + '1206080112020102';
+        assert.equal((await service.claimTravelCardRewards()).skipped, true);
+        assert.deepEqual(sent.filter(r => r.method === 'ClaimBookProgressReward').map(r => r.body.toString('hex')), ['08001001']);
+    }
+});
+
+test('松茸兑换使用实测回包，库存不足、赠送最后一张、过期操作均不发写请求', async () => {
+    const types = await loadTypes();
+    const data = { GetCardBook: '0a0608a1e1671001', GetDailyQuota: '0801', UnlockCardByFragment: '0a1108beaae7421001180120e28699d9062802' };
+    const { service, sent } = buildHarness(types, data, {}, 1796960000, [{ id: 1010, count: 32 }]);
+    await assert.rejects(service.giftTravelCard(undefined, '12345', '1700001'), /至少保留/);
+    await assert.rejects(service.unlockTravelCard(undefined, '1700004'), /碎片不足/);
+    const result = await service.unlockTravelCard(undefined, '140105022');
+    assert.equal(result.card.isNew, true);
+    assert.equal(result.card.id, '140105022');
+    assert.deepEqual(sent.filter(r => r.method === 'UnlockCardByFragment').map(r => r.body.toString('hex')), ['08beaae742']);
+    assert.equal(sent.some(r => r.method === 'GiftCard'), false);
+    const closed = buildHarness(types, data, {}, 1800000000);
+    await assert.rejects(closed.service.claimTravelCardRewards(), /已经结束/);
+    assert.equal(closed.sent.length, 0);
 });

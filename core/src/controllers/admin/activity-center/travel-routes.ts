@@ -25,6 +25,15 @@ export function mountTravelActivityRoutes({ app, ctx, withAccount, mountGet }: A
     app.post('/api/activity-center/travel/card/gift', withAccount((accountId: string, req: Request) => (
         ctx.provider.giftTravelCard(accountId, req.body?.targetUid, req.body?.cardId)
     )));
+    app.post('/api/activity-center/travel/card/request', withAccount((accountId: string, req: Request) => (
+        ctx.provider.requestTravelCard(accountId, req.body?.targetUid, req.body?.cardId)
+    )));
+    app.post('/api/activity-center/travel/card/respond', withAccount((accountId: string, req: Request) => (
+        ctx.provider.respondTravelCard(accountId, req.body?.giftId, req.body?.accept)
+    )));
+    app.post('/api/activity-center/travel/card/rewards/claim', withAccount((accountId: string) => (
+        ctx.provider.claimTravelCardRewards(accountId)
+    )));
     app.post('/api/activity-center/travel/pass/claim', withAccount((accountId: string) => (
         ctx.provider.claimTravelPass(accountId)
     )));

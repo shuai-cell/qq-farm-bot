@@ -1002,12 +1002,13 @@ function submitInvite() {
 
         <div class="company__col">
           <div class="company__head">
-            <h4>好友 <em>{{ filteredRows.length }}</em></h4>
+            <h4>邀请好友 <em>{{ filteredRows.length }}</em></h4>
             <div class="company__tools">
               <input
                 v-model="friendKeyword"
                 type="search"
                 class="company__search"
+                aria-label="搜索同游好友"
                 placeholder="搜索好友"
               >
               <button
@@ -1015,9 +1016,10 @@ function submitInvite() {
                 type="button"
                 class="company__uid"
                 :class="{ 'company__uid--on': uidOpen }"
+                :aria-expanded="uidOpen"
                 @click="uidOpen = !uidOpen"
               >
-                按 uid
+                {{ uidOpen ? '收起' : '按 UID 邀请' }}
               </button>
             </div>
           </div>
@@ -1207,7 +1209,8 @@ function submitInvite() {
 <style scoped>
 .trip {
   --chuanshu-accent: #c96a35;
-  --chuanshu-accent-soft: #fbeee2;
+  --chuanshu-accent-soft: color-mix(in srgb, var(--chuanshu-accent) 12%, var(--ui-surface-solid));
+  container: travel-trip / inline-size;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1826,13 +1829,48 @@ function submitInvite() {
   margin: 8px 0 0;
   padding: 8px 10px;
 }
-@media (max-width: 1024px) {
+@container travel-trip (max-width: 860px) {
   .picker__grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .picker__grid .picks {
-    max-height: none;
-    overflow-y: visible;
+    max-height: 272px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ui-border-strong) transparent;
+  }
+}
+@container travel-trip (max-width: 460px) {
+  .picker,
+  .company {
+    padding: 12px;
+  }
+  .picker__head,
+  .company .company__head,
+  .picker .field__head {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .picker .picker__foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+  }
+  .picker .picker__go {
+    width: 100%;
+  }
+  .picker .picker__summary {
+    justify-content: center;
+  }
+  .picker .picker__chip {
+    padding-inline: 5px;
+  }
+  .company .company__tools,
+  .company .person {
+    flex-wrap: wrap;
+  }
+  .company .person__actions {
+    margin-left: auto;
   }
 }
 .field__head {
@@ -2328,11 +2366,12 @@ function submitInvite() {
 }
 .company__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 316px), 1fr));
   gap: 14px;
 }
 .company__head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 10px;

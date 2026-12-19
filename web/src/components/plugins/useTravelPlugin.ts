@@ -18,8 +18,8 @@ function requestOptions(id: string, signal?: AbortSignal) {
 
 /** 账号的开关、同游授权名单和消耗碎片的目标不能通过批量同步开启。 */
 export function strategyForSync(config: TravelAutomationConfig) {
-  const { travel_auto_strategy, travel_auto_start_trip, travel_auto_guard_swap, travel_auto_take_toy, travel_auto_prefer_owned_diamond_food, travel_auto_claim_letter, travel_auto_claim_pass, travel_auto_claim_settle } = config
-  return { travel_auto_strategy, travel_auto_start_trip, travel_auto_guard_swap, travel_auto_take_toy, travel_auto_prefer_owned_diamond_food, travel_auto_claim_letter, travel_auto_claim_pass, travel_auto_claim_settle }
+  const { travel_auto_strategy, travel_auto_start_trip, travel_auto_guard_swap, travel_auto_take_toy, travel_auto_prefer_owned_diamond_food, travel_auto_claim_letter, travel_auto_claim_pass, travel_auto_claim_card_rewards, travel_auto_claim_settle } = config
+  return { travel_auto_strategy, travel_auto_start_trip, travel_auto_guard_swap, travel_auto_take_toy, travel_auto_prefer_owned_diamond_food, travel_auto_claim_letter, travel_auto_claim_pass, travel_auto_claim_card_rewards, travel_auto_claim_settle }
 }
 
 async function postConfig(id: string, automation: Partial<TravelAutomationConfig>) {

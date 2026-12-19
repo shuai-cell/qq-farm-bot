@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ChuanshuPassTab } from '@/components/activity/gameplays/chuanshu'
 import { useAccountStore } from '@/stores/account'
 import { useTravelStore } from '@/stores/travel'
 import { isTravelActivityActive } from '@/utils/travel-activity-window'
 
-/** 川蜀纪行活动页只保留战令；宠物旅行是长期玩法，放在「个人 → 宠物旅行」。 */
+const PetTravelPanel = defineAsyncComponent(() => import('@/components/pet/PetTravelPanel.vue'))
+const section = ref<'pass' | 'cards'>('pass')
 const emit = defineEmits<{ back: [], 'open-travel': [] }>()
 
 const accountStore = useAccountStore()
@@ -44,7 +45,7 @@ const pendingMap = computed<Record<string, boolean>>(() => pending.value ?? {})
 
 async function refresh() {
   const id = accountId()
-  if (!id || passLoading.value || pendingMap.value.claimPass || !isTravelActivityActive(now.value))
+  if (section.value !== 'pass' || !id || passLoading.value || pendingMap.value.claimPass || !isTravelActivityActive(now.value))
     return
   await travelStore.loadPass(id)
 }
@@ -78,6 +79,19 @@ watch(currentAccountId, () => {
   void travelStore.loadPass(isTravelActivityActive(now.value) ? accountId() : '')
 }, { immediate: true })
 
+watch(section, (value) => {
+  if (value === 'pass')
+    void refresh()
+})
+
+const cardBusy = computed(() => travelStore.loading || Object.values(pendingMap.value).some(Boolean))
+function refreshCurrent() {
+  if (section.value === 'pass')
+    return refresh()
+  if (!cardBusy.value && accountId() && isTravelActivityActive(now.value))
+    return travelStore.load(accountId(), true)
+}
+
 function claimPass() {
   if (!active.value || passLoading.value || passError.value)
     return
@@ -97,16 +111,23 @@ function claimPass() {
         </div>
         <div class="chuanshu__actions">
           <button type="button" class="chuanshu__travel" @click="emit('open-travel')">宠物旅行 ↗</button>
-          <button type="button" class="chuanshu__refresh" :disabled="passLoading || pendingMap.claimPass || !currentAccountId || !isTravelActivityActive(now)" @click="refresh">
-            {{ passLoading ? '刷新中…' : '刷新' }}
+          <button type="button" class="chuanshu__refresh" :disabled="!currentAccountId || !isTravelActivityActive(now) || (section === 'pass' ? passLoading || pendingMap.claimPass : cardBusy)" @click="refreshCurrent">
+            {{ (section === 'pass' ? passLoading : travelStore.loading) ? '刷新中…' : '刷新' }}
           </button>
         </div>
       </header>
 
+      <nav v-if="currentAccountId && isTravelActivityActive(now)" class="chuanshu__sections" aria-label="川蜀纪行玩法">
+        <button type="button" :aria-pressed="section === 'pass'" @click="section = 'pass'">纪行战令</button>
+        <button type="button" :aria-pressed="section === 'cards'" @click="section = 'cards'">旅行卡册</button>
+      </nav>
       <div v-if="!currentAccountId" class="chuanshu__state">
         请先选择账号
       </div>
       <div v-else-if="!isTravelActivityActive(now)" class="chuanshu__state">当前不在川蜀纪行活动期内</div>
+      <main v-else-if="section === 'cards'" class="chuanshu__body">
+        <PetTravelPanel memory-only />
+      </main>
       <div v-else-if="passLoading && !pass" class="chuanshu__state">
         正在读取川蜀纪行…
       </div>
@@ -138,6 +159,30 @@ function claimPass() {
   flex-direction: column;
   min-height: 420px;
   background: color-mix(in srgb, var(--ui-bg-soft) 62%, var(--ui-surface-solid));
+}
+.chuanshu__sections {
+  display: flex;
+  gap: 6px;
+  margin: 4px 14px 0;
+  padding: 4px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface-solid);
+}
+.chuanshu__sections button {
+  flex: 1;
+  border: 0;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ui-muted);
+  background: transparent;
+  cursor: pointer;
+}
+.chuanshu__sections button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ui-primary) 13%, var(--ui-surface-solid));
+  color: var(--ui-primary);
 }
 .chuanshu__head {
   display: flex;

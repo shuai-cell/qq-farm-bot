@@ -27,6 +27,7 @@ message GetCardBookRequest {
 message GetCardBookReply {
     // 只下发已拥有的卡；卡册 0 张时回包就是 0 字节（早前的抓包实测）。
     repeated CardBookCard cards = 1;
+    repeated CardBookProgress progress = 2;
 }
 
 message CardBookCard {
@@ -45,6 +46,7 @@ message GetDailyQuotaRequest {}
 message GetDailyQuotaReply {
     int64 give_left = 1;   // 今日还可赠送次数（实测 3）
     int64 ask_left = 2;    // 今日还可索要次数（实测 1）
+    int64 field_3 = 3;     // 尚未证实是否代表收取次数
 }
 
 // 好友持有某张明信片的数量：索要面板用它列出「谁有这张卡」。
@@ -74,10 +76,11 @@ message ClearNewCardsReply {
 
 message CardBookChangedNotify {
     repeated CardBookCard cards = 1;
+    repeated CardBookProgress progress = 2;
 }
 
-// 实测为空消息；随 ClearNewCards 清除后推送。
-message CardBookRedDotNotify {}
+// 红点综合状态，清除后为空。
+message CardBookRedDotNotify { int64 field_1 = 1; }
 
 // 2026-12-15 001277/001286/001311：通知仅表示礼物进入收件箱，尚未入册。
 message CardGiftReceivedNotify {
@@ -91,8 +94,21 @@ message CardGiftReceivedNotify {
     int64 companion_dog_id = 8;
 }
 
-// 空请求已证实；非空回复的 wrapper 未保存在工作区证据中，暂不猜字段。
+// 1797670007582 #112 的 f1 条目与赠卡通知共享前五字段，f2=2 表示索要。
 message GetCardInboxRequest {}
+message GetCardInboxReply { repeated CardGiftReceivedNotify entries = 1; }
+
+message RequestCardRequest {
+    string uuid = 1;
+    int64 target_uid = 2;
+    int64 card_id = 3;
+}
+message RequestCardReply {}
+message AgreeCardRequestRequest { string uuid = 1; }
+// 成功样本尚缺，暂不依赖响应体，以操作后的卡册读回为准。
+message AgreeCardRequestReply {}
+message RejectCardRequestRequest { string uuid = 1; }
+message RejectCardRequestReply {}
 
 
 // 001258/001263 的 f1 与收件箱 UUID 一一对应。回包暂按不透明字节处理，
@@ -118,5 +134,23 @@ message UnlockCardByFragmentRequest {
     int64 card_id = 1;
 }
 
-// 成功回包未抓到（本次三连点全部因碎片不足被拒），成功后的状态靠重新读背包判定。
-message UnlockCardByFragmentReply {}
+message UnlockCardByFragmentReply { CardBookCard updated_card = 1; }
+
+// 1797669653872 #195–198 / 1797670007582 #160–163。
+message CardBookProgress {
+    int64 book_id = 1;
+    repeated int64 claimed_reward_ids = 2 [packed = true];
+}
+message ClaimBookProgressRewardRequest {
+    int64 field_1 = 1;  // 显式编码 0，实测可合并领取
+    int64 book_id = 2;
+}
+message CardBookRewardItem {
+    int64 id = 1;
+    int64 count = 2;
+    int64 field_3 = 3;
+}
+message ClaimBookProgressRewardReply {
+    repeated CardBookRewardItem rewards = 1;
+    CardBookProgress progress = 2;
+}
