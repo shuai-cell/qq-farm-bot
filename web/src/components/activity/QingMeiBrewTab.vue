@@ -18,6 +18,11 @@ const emit = defineEmits<{
   settle: []
 }>()
 
+const history = computed(() => props.activity?.brewHistory)
+const logTime = new Intl.DateTimeFormat('zh-CN', {
+  timeZone: 'Asia/Shanghai', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
+})
 const selectedUids = ref<Set<string>>(new Set())
 const ingredientCounts = ref<Record<string, number>>({})
 const ingredients = computed(() => props.activity?.ingredients || [])
@@ -185,6 +190,27 @@ function itemCount(uid: string) {
         <p v-if="quotes.length === 0" class="first-quote-hint">
           {{ activity.ingredientName }}已投入，点击继续酿造生成首轮报价。
         </p>
+      </template>
+    </section>
+
+    <section v-if="activity?.activityId === '2026121702'" class="qingmei-panel brew-history">
+      <div class="section-heading">
+        <strong>酿造日志</strong>
+        <small>北京时间 · 最近 100 条</small>
+      </div>
+      <span v-if="!history">酿造日志暂不可用</span>
+      <span v-else-if="!history.entries.length">暂无酿造记录</span>
+      <template v-else>
+        <div class="brew-summary">
+          <span>累计投入 <b>{{ history.totalFruit }}</b> 个黑布林</span>
+          <span>累计获得 <b>{{ history.totalGold }}</b> 金豆</span>
+        </div>
+        <ol>
+          <li v-for="(row, index) in history.entries" :key="`${row.at}-${index}`">
+            <small>{{ row.at ? logTime.format(row.at) : '--' }} · {{ row.automatic ? '自动' : '手动' }}</small>
+            <span>{{ row.message }}</span>
+          </li>
+        </ol>
       </template>
     </section>
 
@@ -538,6 +564,32 @@ function itemCount(uid: string) {
   color: #667b6f;
   font-size: 11px;
   text-align: center;
+}
+.brew-history small {
+  color: #526c61;
+  font-variant-numeric: tabular-nums;
+}
+.brew-history ol {
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.brew-summary,
+.brew-history li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 9px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  border-top: 1px solid rgba(49, 82, 70, 0.12);
+}
+.brew-summary b {
+  color: #915311;
+  font-size: 18px;
 }
 .qingmei-rules {
   margin-top: 12px;

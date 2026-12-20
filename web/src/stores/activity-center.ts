@@ -413,6 +413,11 @@ export interface QingMeiIngredientDto extends ActivityItemDto {
 }
 
 export interface QingMeiActivityDto {
+  brewHistory?: {
+    totalFruit: string
+    totalGold: string
+    entries: { at: number, automatic: boolean, message: string }[]
+  } | null
   activityId: string
   ingredientName: string
   productName: string
@@ -1051,6 +1056,15 @@ function normalizeQingMei(value: unknown): QingMeiActivityDto | null {
   return {
     activityId: text(raw.activityId, raw.activity_id),
     dailyActivityId: text(raw.dailyActivityId, raw.daily_activity_id),
+    brewHistory: isRecord(raw.brewHistory) && Array.isArray(raw.brewHistory.entries) ? {
+      totalFruit: text(raw.brewHistory.totalFruit),
+      totalGold: text(raw.brewHistory.totalGold),
+      entries: records(raw.brewHistory.entries).map(row => ({
+        at: toMilliseconds(row.at) ?? 0,
+        automatic: bool(row.automatic),
+        message: text(row.message),
+      })),
+    } : null,
     ingredientName: text(raw.ingredientName, '酿造原料'),
     productName: text(raw.productName, '活动产物'),
     currencyName: text(raw.currencyName, '活动奖励'),

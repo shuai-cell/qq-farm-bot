@@ -87,6 +87,19 @@ function createQingMeiActivityService(deps: any) {
             });
     }
 
+    function history(config: any, event?: { fruit: string } | { gold: string; rounds?: number }, automatic = false) {
+        if (config.brewId !== '2026121702' || !deps.brewHistory) return undefined;
+        try {
+            const ledger = deps.brewHistory();
+            if (!event) return ledger.snapshot();
+            ledger.append({ ...event, at: getServerTimeSec() * 1000, automatic });
+        } catch (error) {
+            // 日志问题不能导致已成功的游戏操作重试。
+            console.warn('琼酿换万金日志读写失败', error);
+            return null;
+        }
+    }
+
     function qingMeiDto(reply: any, activityConfig: any, ingredients: any[] | null = null, seedPack: any = null) {
         const activity = reply?.data?.activity;
         const brew = reply?.data?.qingmei_brew || {};
@@ -101,6 +114,7 @@ function createQingMeiActivityService(deps: any) {
         const dailySeedClaimed = qingMeiSeedClaimedDateKey === getSystemDateKey() || !!dailySeed?.claimed;
         return {
             activityId: int64String(activity?.activity_id) === '0' ? activityConfig.brewId : int64String(activity?.activity_id),
+            brewHistory: history(activityConfig),
             dailyActivityId: activityConfig.dailyId,
             name: bytesToText(activity?.name) || activityConfig.name,
             title: bytesToText(activity?.name) || activityConfig.name,
@@ -206,7 +220,7 @@ function createQingMeiActivityService(deps: any) {
         return reply?.qingmei_quote || reply?.data?.qingmei_quote;
     }
 
-    async function sellSharedBrew(config: any, automatic: boolean) {
+    async function sellSharedBrew(config: any, automatic: boolean, rounds?: number) {
         await checkBrew(config, automatic);
         await reportActivityShare(QINGMEI_SHARE_SOURCE, QINGMEI_SHARE_SCENE);
         await checkBrew(config, automatic);
@@ -217,6 +231,7 @@ function createQingMeiActivityService(deps: any) {
         const receipt = reply?.qingmei_settlement;
         if (int64Number(receipt?.settlement_mode) !== QINGMEI_SHARED_SETTLEMENT_MODE || int64Number(receipt?.total_gold) <= 0)
             throw businessError('QINGMEI_UNCONFIRMED', '分享结算结果未确认，请刷新活动状态');
+        history(config, { gold: int64String(receipt.total_gold), rounds }, automatic);
         return reply;
     }
 
@@ -242,7 +257,7 @@ function createQingMeiActivityService(deps: any) {
                 throw new Error(`未确认第 ${round + 1} 轮报价，等待重新读取`);
             round++;
         }
-        const reply = await sellSharedBrew(config, true);
+        const reply = await sellSharedBrew(config, true, round);
         return { settled: true, rounds, totalGold: int64String(reply.qingmei_settlement.total_gold) };
     }
 
@@ -381,7 +396,10 @@ function createQingMeiActivityService(deps: any) {
         const reply = await operateQingMei(types.StartQingMeiBrewRequest, {
             activity_id: config.brewId, operate_type: START_QINGMEI_BREW_OPERATE_TYPE, params: { ingredients },
         });
-        return { reply, totalCount: ingredients.reduce((sum, item) => sum + BigInt(item.count), 0n).toString() };
+        const totalCount = ingredients.reduce((sum, item) => sum + BigInt(item.count), 0n).toString();
+        if (int64Number(reply?.qingmei_brew_started?.base_gold) > 0)
+            history(config, { fruit: totalCount }, automatic);
+        return { reply, totalCount };
     }
 
     async function startQingMeiBrew(input: unknown) {

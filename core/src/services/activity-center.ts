@@ -11,6 +11,12 @@ const { getItemById, getItemImageById, getEffectiveSellInfo, getMutantEffectsByI
 const { getServerTimeSec, getSystemDateKey, getSystemClockMinutes } = require('../utils/utils');
 const { getDataFile } = require('../config/runtime-paths');
 const { createDailyClaimLedger } = require('./activity-center/sweet-potato-daily');
+const { createBrewHistory } = require('./activity-center/qingmei-history');
+function brewHistory() {
+    const gid = String(getUserState()?.gid || '');
+    if (!/^[1-9]\d*$/.test(gid)) throw new Error('缺少酿造账号');
+    return createBrewHistory(getDataFile(`qingmei-brew-2026121702-${gid}.json`));
+}
 const qingMeiLedgers = new Map<string, any>();
 function qingMeiLedger(accountId: unknown): any {
     const id = String(accountId || 'unknown');
@@ -374,6 +380,7 @@ const {
     getMallCatalog: commerce.getMallCatalog,
     purchaseMallProduct: commerce.purchaseMallProduct,
     getAutomation: () => require('../models/store/account-config').getAutomation(),
+    brewHistory,
     dailyActionLedger: qingMeiLedgerForCurrentAccount,
 });
 

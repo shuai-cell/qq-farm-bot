@@ -97,7 +97,7 @@ function fixture(opts = {}) {
             return { body: types.ActivityOperateReply.encode(types.ActivityOperateReply.create(response)).finish() };
         },
     });
-    return { calls, run: service.runQingMeiDailyAutomation };
+    return { calls, run: service.runQingMeiDailyAutomation, service };
 }
 
 test('点券购买独立开关、同日不重复，礼包变成钻石时跳过，仍接续酿造', async () => {
@@ -158,4 +158,48 @@ test('分享失败或中途关闭不出售，非分享回执不报成功', async
         assert.equal(result.errors.length, 1);
         assert.deepEqual(h.calls, opts.mode ? [7, share, 16] : [7, share]);
     }
+});
+
+test('酿造日志按投料和分享回执分别累计，失败后续酿不重复，重读活动可见', async t => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const { createBrewHistory } = require('../dist/services/activity-center/qingmei-history');
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'qingmei-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+    const brewHistory = () => createBrewHistory(path.join(dir, 'a.json'));
+    const opts = { failShare: true, deps: { brewHistory, getSystemDateKey: () => '20261219', bytesToText: () => '', textContent: () => '' } };
+    const h = fixture(opts);
+    assert.equal((await h.run()).settled, false);
+    assert.equal(brewHistory().snapshot().totalFruit, '92');
+    assert.equal(brewHistory().snapshot().totalGold, '0');
+    opts.failShare = false;
+    assert.equal((await h.run()).settled, true);
+    await h.run();
+    const log = (await h.service.getCurrentQingMeiActivity()).brewHistory;
+    assert.equal(log.entries.length, 2);
+    assert.equal(log.totalFruit, '92');
+    assert.equal(log.totalGold, '2656');
+    assert.equal(log.entries[0].automatic, true);
+    assert.equal(log.entries[0].rounds, 3);
+    assert.match(log.entries[0].message, /2656 金豆/);
+    assert.equal(log.entries[1].fruit, '92');
+    assert.deepEqual(createBrewHistory(path.join(dir, 'b.json')).snapshot().entries, []);
+});
+
+test('手动投料和分享出售写入同一日志，不将未确认回执记作到账', async () => {
+    const events = [];
+    const deps = {
+        brewHistory: () => ({ append: event => events.push(event), snapshot: () => ({}) }),
+        getSystemDateKey: () => '20261219', bytesToText: () => '', textContent: () => '',
+        getActivityCenterSnapshot: async () => ({}),
+    };
+    const { service } = fixture({ deps });
+    await service.startQingMeiBrew([{ uid: '16220', count: '80' }, { uid: '16218', count: '12' }]);
+    await service.continueQingMeiBrew();
+    await service.settleQingMeiBrew();
+    await fixture({ deps, round: 3, mode: 1 }).run();
+    assert.equal(events.length, 2);
+    assert.ok(events.every(event => !event.automatic));
+    assert.equal(events[0].fruit, '92');
+    assert.equal(events[1].gold, '2656');
 });
