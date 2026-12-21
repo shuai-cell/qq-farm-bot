@@ -18,8 +18,8 @@ function compile(path, imports = {}) {
 const core = compile('../../core/src/config/qingmei-activity-window.ts')
 const config = compile('../src/utils/qingmei-activity-window.ts', { '../../../core/src/config/qingmei-activity-window': core })
 const settle = () => new Promise(resolve => setImmediate(resolve))
-const off = { qingmei_auto_claim_seed: false, qingmei_auto_buy_coupon_seed: false, qingmei_auto_brew: false }
-const on = { qingmei_auto_claim_seed: true, qingmei_auto_buy_coupon_seed: true, qingmei_auto_brew: true }
+const off = { qingmei_auto_brew_min_fruit: 300, qingmei_auto_claim_seed: false, qingmei_auto_buy_coupon_seed: false, qingmei_auto_brew: false }
+const on = { qingmei_auto_brew_min_fruit: 300, qingmei_auto_claim_seed: true, qingmei_auto_buy_coupon_seed: true, qingmei_auto_brew: true }
 const result = (patch = {}) => ({ data: { ok: true, data: { automation: { ...off, ...patch } } } })
 function mock(t, api) {
   const plugin = compile('../src/components/plugins/useQingMeiPlugin.ts', {
@@ -32,6 +32,28 @@ function mock(t, api) {
   t.after(() => scope.stop())
   return { ui, clock }
 }
+
+test('开酿数量默认 300，拒绝空值，支持撤销并只提交当前账号的门槛', async t => {
+  const calls = []
+  const { ui } = mock(t, {
+    get: async () => result(),
+    post: async (_, body, options) => {
+      calls.push([body.automation, options.headers])
+      return result(body.automation)
+    },
+  })
+  await settle()
+  ui.draft.value.qingmei_auto_brew_min_fruit = null
+  await ui.save()
+  assert.match(ui.error.value, /正整数/)
+  ui.revert()
+  assert.equal(ui.draft.value.qingmei_auto_brew_min_fruit, 300)
+  ui.draft.value.qingmei_auto_brew_min_fruit = 500
+  await ui.save()
+  assert.deepEqual(calls, [[{ qingmei_auto_brew_min_fruit: 500 }, { 'x-account-id': 'A' }]])
+  assert.equal(ui.saved.value.qingmei_auto_brew_min_fruit, 500)
+  assert.equal(ui.dirty.value, false)
+})
 
 test('琼酿配置只在插件中心，普通设置草稿排除整个插件', () => {
   assert.match(read('../src/views/PluginCenter.vue'), /<QingMeiAutomationPlugin/)

@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { NButton } from 'naive-ui/es/button'
+import { NInputNumber } from 'naive-ui/es/input-number'
 import { NModal } from 'naive-ui/es/modal'
 import { NSelect } from 'naive-ui/es/select'
 import { computed, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
 import { useUnsavedEditGuard } from '@/composables/useUnsavedEditGuard'
 import { useAccountStore } from '@/stores/account'
-import { QINGMEI_BEGIN_SEC, QINGMEI_DAILY_END_SEC } from '@/utils/qingmei-activity-window'
+import { QINGMEI_BEGIN_SEC, QINGMEI_DAILY_END_SEC, QINGMEI_MAX_MIN_FRUIT } from '@/utils/qingmei-activity-window'
 import TravelOption from './TravelOption.vue'
 import { useQingMeiPlugin } from './useQingMeiPlugin'
 
@@ -67,7 +68,11 @@ watch(options, (items) => {
           <p v-else>每日领种和点券礼包已结束，仍可使用库存酿造。</p>
           <h3>黑布林酿造</h3>
           <TravelOption v-model="draft.qingmei_auto_brew" :disabled="!editable" label="自动酿造并分享结算" />
-          <p>开启后将使用全部可用黑布林，也可能接续已开始的批次。满 3 轮后自动分享，按 1.5 倍结算。</p>
+          <label>
+            自动开酿数量（个，默认 300）
+            <NInputNumber v-model:value="draft.qingmei_auto_brew_min_fruit" :min="1" :max="QINGMEI_MAX_MIN_FRUIT" :precision="0" :disabled="!editable" button-placement="both" aria-label="自动开酿数量" />
+          </label>
+          <p>未锁定的黑布林达到设定数量后，自动投入全部可用果实。已开始的批次不受门槛限制，满 3 轮后分享，按 1.5 倍结算。</p>
         </template>
         <p v-if="error" role="alert">{{ error }}</p>
         <p v-else-if="feedback && !dirty" role="status">{{ feedback }}</p>

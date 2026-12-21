@@ -1,7 +1,7 @@
 import type { AccountConfig, AutomationConfig, BagSeedFallbackStrategy, FertilizerLandType, FertilizerMode, GlobalConfig, IntervalConfig, LoginSettings, OfflineReminder, PlantingStrategy, QuietHoursConfig } from '../../types/config';
 import { normalizeNotificationTypes } from '../../config/notification-types';
 import { PUSHOO_CHANNELS } from '../../config/push-channels';
-import { normalizeQingMeiSwitches, QINGMEI_DAILY_END_SEC, QINGMEI_END_SEC, QINGMEI_SWITCHES } from '../../config/qingmei-activity-window';
+import { brewMinFruit, QINGMEI_DEFAULT_MIN_FRUIT, normalizeQingMeiSwitches, QINGMEI_DAILY_END_SEC, QINGMEI_END_SEC, QINGMEI_SWITCHES } from '../../config/qingmei-activity-window';
 import { TRAVEL_ACTIVITY_END_SEC, travelPluginDefaults, TRAVEL_AUTOMATION_SWITCHES, isTravelActivityActive, normalizeTravelSwitches } from '../../config/travel-activity-window';
 
 const { getServerTimeSec, serverTimeToLocalMs } = require('../../utils/utils');
@@ -80,6 +80,7 @@ const DEFAULT_ACCOUNT_CONFIG: AccountConfig = {
         mystery_shop_purchase_notify: false,
         qingmei_auto_claim_seed: false,
         qingmei_auto_brew: false,
+        qingmei_auto_brew_min_fruit: QINGMEI_DEFAULT_MIN_FRUIT,
         qingmei_auto_buy_coupon_seed: false,
         sell: true,
         fertilizer: 'none',
@@ -144,6 +145,7 @@ const DEFAULT_ACCOUNT_CONFIG: AccountConfig = {
 
 function normalizeQingMeiAutomation(automation: AutomationConfig, nowSec = getServerTimeSec()): void {
     normalizeQingMeiSwitches(automation, nowSec);
+    automation.qingmei_auto_brew_min_fruit = brewMinFruit(automation.qingmei_auto_brew_min_fruit);
 }
 
 const ALLOWED_AUTOMATION_KEYS: Set<string> = new Set(Object.keys(DEFAULT_ACCOUNT_CONFIG.automation));

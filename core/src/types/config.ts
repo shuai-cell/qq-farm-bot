@@ -44,6 +44,7 @@ export interface AutomationConfig extends RanchAutomationConfig, TravelAutomatio
   mystery_shop_purchase_notify: boolean;
   qingmei_auto_claim_seed: boolean;
   qingmei_auto_brew: boolean;
+  qingmei_auto_brew_min_fruit: number;
   qingmei_auto_buy_coupon_seed: boolean;
   sell: boolean;
   fertilizer: FertilizerMode;

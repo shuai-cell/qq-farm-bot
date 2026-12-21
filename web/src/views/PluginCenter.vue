@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { NButton } from 'naive-ui/es/button'
+import { useMessage } from 'naive-ui'
 import { storeToRefs } from 'pinia'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
 import api from '@/api'
@@ -13,6 +14,23 @@ type PluginId = 'gift-code'
 const accountStore = useAccountStore()
 const { currentAccountId } = storeToRefs(accountStore)
 const selectedPlugin = ref<PluginId | null>(null)
+const message = useMessage()
+const archivedPlugins = ref<string[]>(JSON.parse(localStorage.getItem('plugin-center-archive') || '[]'))
+const showArchive = ref(false)
+const pluginNames: Record<string, string> = { travel: '宠物游历', qingmei: '琼酿换万金', gift: '口令兑换' }
+function uninstallPlugin(id: string) {
+  if (!archivedPlugins.value.includes(id)) archivedPlugins.value.push(id)
+  localStorage.setItem('plugin-center-archive', JSON.stringify(archivedPlugins.value))
+  if (id === 'travel') travelOpen.value = false
+  if (id === 'qingmei') qingMeiOpen.value = false
+  if (id === 'gift') selectedPlugin.value = null
+  message.success('插件已移至卸载区；重新安装即可恢复显示。')
+}
+function installPlugin(id: string) {
+  archivedPlugins.value = archivedPlugins.value.filter(item => item !== id)
+  localStorage.setItem('plugin-center-archive', JSON.stringify(archivedPlugins.value))
+  message.success('插件已重新安装。')
+}
 const accountLabel = computed(() => {
   const account = accountStore.currentAccount
   return account?.name || account?.nick || (currentAccountId.value ? String(currentAccountId.value) : '未选择账号')
@@ -42,7 +60,7 @@ const qingMeiState = computed(() => {
     return nowSec.value < QINGMEI_BEGIN_SEC ? '未开始' : '已结束'
   if (!qingMeiSettings.value)
     return '按账号配置'
-  const enabled = Object.values(qingMeiConfig(qingMeiSettings.value, nowSec.value)).some(Boolean)
+  const enabled = Object.values(qingMeiConfig(qingMeiSettings.value, nowSec.value)).includes(true)
   return enabled ? (accountRunning.value ? '已启用' : '已启用 · 等待启动') : '未启用'
 })
 let timer: ReturnType<typeof setInterval> | undefined
@@ -96,7 +114,7 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
         <div><h2>为农场添一点便利</h2><p>按需打开工具，操作与结果随当前账号独立展示。</p></div><span class="directory-heading__label">全部插件</span>
       </div>
       <div class="plugin-grid">
-        <article class="plugin-card plugin-card--travel" :class="{ 'is-expired': !travelActive }">
+        <article v-if="!archivedPlugins.includes('travel')" class="plugin-card plugin-card--travel" :class="{ 'is-expired': !travelActive }">
           <div class="plugin-card__top">
             <span class="plugin-card__icon"><span class="i-fa-solid-paw" aria-hidden="true" /></span>
             <span class="category-label">农场玩法 · 川蜀纪行</span>
@@ -112,14 +130,14 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
           </div>
           <footer class="plugin-card__footer">
             <span>{{ travelPeriod }}</span>
-            <NButton type="primary" :disabled="!travelActive" @click="travelOpen = true">
+            <NButton secondary size="small" @click="uninstallPlugin('travel')">卸载</NButton><NButton type="primary" :disabled="!travelActive" @click="travelOpen = true">
               {{ travelActive ? '配置插件' : travelState }}<template #icon>
                 <span class="i-carbon-settings-adjust" />
               </template>
             </NButton>
           </footer>
         </article>
-        <article class="plugin-card plugin-card--qingmei" :class="{ 'is-expired': !qingMeiActive(nowSec) }">
+        <article v-if="!archivedPlugins.includes('qingmei')" class="plugin-card plugin-card--qingmei" :class="{ 'is-expired': !qingMeiActive(nowSec) }">
           <div class="plugin-card__top">
             <span class="plugin-card__icon"><span class="i-fa-solid-wine-bottle" aria-hidden="true" /></span>
             <span class="category-label">农场玩法 · 限时酿造</span>
@@ -128,21 +146,21 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
             <div class="plugin-card__title">
               <h3>琼酿换万金</h3><span class="new-badge">{{ qingMeiState }}</span>
             </div>
-            <p>每日领取黑布林种子，按需购买点券礼包。自动酿造满 3 轮后分享，以 1.5 倍结算。</p>
+            <p>每日领取黑布林种子，按需购买点券礼包。黑布林达到设定数量后自动酿造，满 3 轮分享，以 1.5 倍结算。</p>
           </div>
           <div class="capability-list" aria-label="琼酿换万金能力">
             <span><span class="i-carbon-sprout" />每日领种</span><span><span class="i-carbon-gift" />点券礼包</span><span><span class="i-carbon-renew" />自动酿造</span>
           </div>
           <footer class="plugin-card__footer">
             <span>{{ qingMeiPeriod }}</span>
-            <NButton type="primary" :disabled="!qingMeiActive(nowSec)" @click="qingMeiOpen = true">
+            <NButton secondary size="small" @click="uninstallPlugin('qingmei')">卸载</NButton><NButton type="primary" :disabled="!qingMeiActive(nowSec)" @click="qingMeiOpen = true">
               {{ qingMeiActive(nowSec) ? '配置插件' : qingMeiState }}<template #icon>
                 <span class="i-carbon-settings-adjust" />
               </template>
             </NButton>
           </footer>
         </article>
-        <article class="plugin-card plugin-card--gift">
+        <article v-if="!archivedPlugins.includes('gift')" class="plugin-card plugin-card--gift">
           <div class="plugin-card__top">
             <span class="plugin-card__icon"><span class="i-carbon-gift" aria-hidden="true" /></span><span class="category-label">福利工具</span>
           </div>
@@ -155,7 +173,7 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
             <span><span class="i-carbon-flash" aria-hidden="true" />5 个快速口令</span><span><span class="i-carbon-email" aria-hidden="true" />奖励邮件确认</span>
           </div>
           <footer class="plugin-card__footer">
-            <span>当前账号 · 手动兑换</span><NButton type="primary" @click="selectedPlugin = 'gift-code'">
+            <span>当前账号 · 手动兑换</span><NButton secondary size="small" @click="uninstallPlugin('gift')">卸载</NButton><NButton type="primary" @click="selectedPlugin = 'gift-code'">
               打开兑换<template #icon>
                 <span class="i-carbon-arrow-right" />
               </template>
@@ -163,7 +181,13 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
           </footer>
         </article>
       </div>
-      <div v-if="!currentAccountId || !accountRunning" class="directory-note" role="status">
+      <section class="uninstall-area">
+        <button class="archive-toggle" type="button" @click="showArchive = !showArchive">卸载区 <span>{{ archivedPlugins.length }}</span><span aria-hidden="true">{{ showArchive ? '−' : '+' }}</span></button>
+        <div v-if="showArchive" class="archive-list">
+          <p v-if="!archivedPlugins.length">暂无卸载的插件。卸载后入口将隐藏，插件配置保留。</p>
+          <div v-for="id in archivedPlugins" :key="id" class="archive-item"><span>{{ pluginNames[id] || id }}</span><NButton size="small" type="primary" @click="installPlugin(id)">重新安装</NButton></div>
+        </div>
+      </section>      <div v-if="!currentAccountId || !accountRunning" class="directory-note" role="status">
         <span class="i-carbon-information" aria-hidden="true" /><span>{{ !currentAccountId ? '选择账号后即可配置插件或兑换口令。' : '当前账号未运行，可先保存策略。启动账号后生效。' }}</span>
       </div>
     </template>
@@ -435,6 +459,28 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
 .plugin-card__footer :deep(.n-button) {
   flex: none;
 }
+.uninstall-area {
+  padding: 16px 18px;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface);
+}
+.archive-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  background: transparent;
+  color: var(--ui-ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.archive-toggle span:nth-child(2) { color: var(--ui-subtle); font-size: 12px; }
+.archive-list { margin-top: 12px; border-top: 1px solid var(--ui-border); }
+.archive-list p { color: var(--ui-muted); font-size: 12px; }
+.archive-item { display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--ui-border); color:var(--ui-muted); }
 .directory-note {
   display: flex;
   align-items: flex-start;
@@ -529,3 +575,5 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
   }
 }
 </style>
+
+

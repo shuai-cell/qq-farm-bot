@@ -1,4 +1,4 @@
-import { normalizeQingMeiSwitches } from '../../config/qingmei-activity-window';
+import { brewMinFruit, normalizeQingMeiSwitches } from '../../config/qingmei-activity-window';
 
 function createQingMeiActivityService(deps: any) {
     const {
@@ -393,10 +393,13 @@ function createQingMeiActivityService(deps: any) {
             return { uid, count };
         });
         await checkBrew(config, automatic);
+        const total = ingredients.reduce((sum, item) => sum + BigInt(item.count), 0n);
+        // 仅在新批次投料前检查最新门槛；已投料的批次不受剩余库存影响。
+        if (automatic && total < BigInt(brewMinFruit(getAutomation().qingmei_auto_brew_min_fruit))) return null;
         const reply = await operateQingMei(types.StartQingMeiBrewRequest, {
             activity_id: config.brewId, operate_type: START_QINGMEI_BREW_OPERATE_TYPE, params: { ingredients },
         });
-        const totalCount = ingredients.reduce((sum, item) => sum + BigInt(item.count), 0n).toString();
+        const totalCount = total.toString();
         if (int64Number(reply?.qingmei_brew_started?.base_gold) > 0)
             history(config, { fruit: totalCount }, automatic);
         return { reply, totalCount };

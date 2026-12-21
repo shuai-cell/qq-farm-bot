@@ -3,6 +3,13 @@ export const QINGMEI_BEGIN_SEC = 1797573600;
 export const QINGMEI_DAILY_END_SEC = 1798127999;
 export const QINGMEI_END_SEC = 1798214399;
 
+export const QINGMEI_DEFAULT_MIN_FRUIT = 300;
+export const QINGMEI_MAX_MIN_FRUIT = 2147483647;
+export function brewMinFruit(value: unknown): number {
+    return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= QINGMEI_MAX_MIN_FRUIT
+        ? value : QINGMEI_DEFAULT_MIN_FRUIT;
+}
+
 export const QINGMEI_SWITCHES = ['qingmei_auto_claim_seed', 'qingmei_auto_buy_coupon_seed', 'qingmei_auto_brew'] as const;
 type Switch = typeof QINGMEI_SWITCHES[number];
 

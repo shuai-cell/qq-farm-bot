@@ -1,6 +1,6 @@
 import { computed, onScopeDispose, ref, watch } from 'vue'
 import api, { getApiErrorMessage } from '@/api'
-import { QINGMEI_DAILY_END_SEC, QINGMEI_SWITCHES, qingMeiActive, qingMeiConfig } from '@/utils/qingmei-activity-window'
+import { brewMinFruit, QINGMEI_DAILY_END_SEC, QINGMEI_SWITCHES, qingMeiActive, qingMeiConfig } from '@/utils/qingmei-activity-window'
 
 export function useQingMeiPlugin(initialId: string, clock: () => number) {
   const accountId = ref(initialId)
@@ -15,7 +15,8 @@ export function useQingMeiPlugin(initialId: string, clock: () => number) {
   const error = ref('')
   const feedback = ref('')
   const editable = computed(() => active.value && !!saved.value && !loading.value && !saving.value)
-  const changed = computed(() => QINGMEI_SWITCHES.filter(key => saved.value && draft.value[key] !== saved.value[key]))
+  const keys = [...QINGMEI_SWITCHES, 'qingmei_auto_brew_min_fruit'] as const
+  const changed = computed(() => keys.filter(key => saved.value && draft.value[key] !== saved.value[key]))
   const dirty = computed(() => changed.value.length > 0)
   let request: AbortController | undefined
 
@@ -32,7 +33,8 @@ export function useQingMeiPlugin(initialId: string, clock: () => number) {
 
   function apply(data: any) {
     const values = data?.automation
-    if (!values || QINGMEI_SWITCHES.some(key => typeof values[key] !== 'boolean'))
+    if (!values || QINGMEI_SWITCHES.some(key => typeof values[key] !== 'boolean')
+      || brewMinFruit(values.qingmei_auto_brew_min_fruit) !== values.qingmei_auto_brew_min_fruit)
       throw new Error('服务端未返回完整的琼酿配置，请更新后端后重新读取。')
     if (Number.isFinite(data.serverTime) && data.serverTime > 0)
       offset.value = Math.floor(data.serverTime) - clock()
@@ -74,6 +76,11 @@ export function useQingMeiPlugin(initialId: string, clock: () => number) {
     const signal = request?.signal
     if (!editable.value || !dirty.value || !id || !signal || signal.aborted)
       return
+    const amount = draft.value.qingmei_auto_brew_min_fruit
+    if (brewMinFruit(amount) !== amount) {
+      error.value = '请输入有效的黑布林数量（正整数）。'
+      return
+    }
     const automation = Object.fromEntries(changed.value.map(key => [key, draft.value[key]]))
     saving.value = true
     error.value = feedback.value = ''
