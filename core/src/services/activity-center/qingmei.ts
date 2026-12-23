@@ -292,8 +292,17 @@ function createQingMeiActivityService(deps: any) {
     async function runSeedActions(config: any, result: any) {
         const ledger = dailyActionLedger();
         const date = getSystemDateKey();
+        const shouldSkip = (key: string): boolean => {
+            // Only a confirmed purchase/claim is terminal. A persisted submitted state
+            // may be left by a process crash, so it must remain retryable after restart.
+            if (typeof ledger.status === 'function') {
+                const status = ledger.status(key, date);
+                return status === 'ok';
+            }
+            return ledger.attempted(key, date);
+        };
         const seedKey = `seed:${config.dailyId}`;
-        if (switches().qingmei_auto_claim_seed && !ledger.attempted(seedKey, date)) {
+        if (switches().qingmei_auto_claim_seed && !shouldSkip(seedKey)) {
             await assertActivitySubWindow(config, config.dailyId);
             ledger.markAttempt(seedKey, date, 'submitted');
             try {
@@ -309,7 +318,7 @@ function createQingMeiActivityService(deps: any) {
 
         const packKey = `coupon-pack:${config.couponGoodsId}`;
         if (switches().qingmei_auto_buy_coupon_seed && typeof getMallCatalog === 'function' && typeof purchaseMallProduct === 'function'
-            && !ledger.attempted(packKey, date)) {
+            && !shouldSkip(packKey)) {
             const catalog = await getMallCatalog(1, 0);
             const pack = catalog.goods.find((goods: any) => goods.id === config.couponGoodsId
                 && goods.price?.id === 1002 && goods.price?.count === 60

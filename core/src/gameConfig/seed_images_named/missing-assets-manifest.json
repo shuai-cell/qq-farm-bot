@@ -131,6 +131,30 @@
   "records": [
     {
       "kind": "ItemInfo",
+      "outputId": 6012,
+      "name": "发疯大葱",
+      "file": "seed_images/6012.png",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/35/35bf0b8e-964a-4c47-a8af-7f505c73c321.309df.png",
+      "sha256": "686e774f863f809c9e856ee159fcbd6a7d60560d5d1308082c9cb7ad140e2a73",
+      "width": 100,
+      "height": 100,
+      "mapping": {
+        "mode": "icon",
+        "field": "icon_res",
+        "value": "gui/texture/icon/icon_friendIntimacy_1/spriteFrame",
+        "manifestPath": "gui/texture/icon/icon_friendIntimacy_1",
+        "bundleName": ""
+      },
+      "declaringBundle": "extraRes",
+      "declaringBundleVersion": "51b9d",
+      "ownerBundle": "extraRes",
+      "ownerBundleVersion": "51b9d",
+      "uuid": "35bf0b8e-964a-4c47-a8af-7f505c73c321",
+      "hash": "309df",
+      "redirectHops": []
+    },
+    {
+      "kind": "ItemInfo",
       "outputId": 6011,
       "name": "小兔子",
       "file": "seed_images/6011.png",

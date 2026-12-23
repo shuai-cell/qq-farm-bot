@@ -72,12 +72,19 @@ async function claimTasks(): Promise<void> {
         }
         const quote = await prepareAction('claimTasks', { all: true });
         if (quote.skipped) {
-            tasks = { ...tasks, nextCheckAt: now + taskCheckMs(), result: tasks.result === 'error' ? 'none' : (tasks.result || 'none'), lastError: '' };
+            // 本次已经完整读取任务列表但没有可领取项。不要把它当成当天完成，
+            // 因为好友互动/进度上报可能在稍后使任务变为可领取；按配置间隔复查。
+            tasks = { ...tasks, nextCheckAt: now + taskCheckMs(), result: 'none', lastError: '' };
             return;
         }
         const outcome = await operate('claimTasks', { all: true, expected: quote.expected });
-        tasks = { ...tasks, lastAt: Date.now(), nextCheckAt: Date.now() + taskCheckMs(), result: 'ok', lastError: '' };
-        log('牧场', `领取牧场任务奖励 ${outcome.completed ?? quote.count} 项：${rewardText(outcome.rewards)}`, { module: 'ranch', event: 'ranch_task_claim', result: 'ok' });
+        const completed = Number(outcome.completed ?? quote.count);
+        // 领取成功后再做一次只读确认：只有服务端已没有任何可领取任务时，
+        // 才结束当天例程；否则保留轮询，避免漏掉随后完成的任务。
+        let noRemaining = false;
+        try { noRemaining = (await prepareAction('claimTasks', { all: true })).skipped === true; } catch { /* 保留后续重查 */ }
+        tasks = { ...tasks, doneToday: noRemaining, lastAt: Date.now(), nextCheckAt: noRemaining ? 0 : Date.now() + taskCheckMs(), result: 'ok', lastError: '' };
+        log('牧场', `领取牧场任务奖励 ${completed} 项：${rewardText(outcome.rewards)}`, { module: 'ranch', event: 'ranch_task_claim', result: 'ok' });
     } catch (error: any) {
         const unknown = isUnknown(error);
         tasks = { ...tasks, doneToday: unknown, lastAt: now, nextCheckAt: unknown ? 0 : now + RETRY_MS, result: 'error', lastError: String(error?.message || error) };

@@ -28,12 +28,17 @@ function createDailyClaimLedger(filePath: string) {
     function attempted(accountId: unknown, dateKey: string): boolean {
         return read()[accountToken(accountId)]?.dateKey === dateKey;
     }
+    /** Return the persisted result so callers can retry transient/unknown outcomes. */
+    function status(accountId: unknown, dateKey: string): string | null {
+        const entry = read()[accountToken(accountId)];
+        return entry?.dateKey === dateKey && typeof entry.result === 'string' ? entry.result : null;
+    }
     function markAttempt(accountId: unknown, dateKey: string, result: string): void {
         const state = read();
         state[accountToken(accountId)] = { dateKey, result, attemptedAt: Date.now() };
         writeJsonFileAtomic(filePath, state);
     }
-    return { attempted, markAttempt };
+    return { attempted, status, markAttempt };
 }
 
 module.exports = { isInClaimWindow, minutesUntilNextWindow, createDailyClaimLedger };

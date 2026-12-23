@@ -24,7 +24,10 @@ const ITEMS = CROPS.flatMap(crop => [
     { id: crop.seedId, name: `${crop.name}种子`, type: 5, category: 'seed' },
     { id: crop.fruitId, name: crop.name, type: 6, category: 'fruit' },
     ...(crop.goldenId ? [{ id: crop.goldenId, name: `黄金·${crop.name}`, type: 17, category: 'mutant' }] : []),
-]).concat([{ id: 6011, name: '小兔子', type: 23, category: 'item' }]);
+]).concat([
+    { id: 6011, name: '小兔子', type: 23, category: 'item' },
+    { id: 6012, name: '发疯大葱', type: 23, category: 'item' },
+]);
 const imageRoot = path.join(__dirname, '../src/gameConfig/seed_images_named');
 const imageFor = id => `/game-config/seed_images_named/seed_images/${id}.png`;
 const readConfig = name => JSON.parse(fs.readFileSync(path.join(__dirname, `../src/gameConfig/${name}.json`), 'utf8'));
