@@ -41,6 +41,10 @@ function createQingMeiActivityService(deps: any) {
     const QINGMEI_SHARE_SOURCE = 11;
     const QINGMEI_SHARE_SCENE = 215;
     const QINGMEI_SHARED_SETTLEMENT_MODE = 2;
+    // 黑布林礼包位于限时商城（slot_type=5），与普通商城 slot_type=1 分开。
+    // subSlotType=1 与前端限时商城读取保持一致，确保自动流程和页面看到同一目录。
+    const QINGMEI_MALL_SLOT_TYPE = 5;
+    const QINGMEI_MALL_SUB_SLOT_TYPE = 1;
     const QINGMEI_DAILY_ALREADY_CLAIMED_CODE = 1034014;
     let qingMeiSeedClaimedDateKey = '';
 
@@ -319,7 +323,7 @@ function createQingMeiActivityService(deps: any) {
         const packKey = `coupon-pack:${config.couponGoodsId}`;
         if (switches().qingmei_auto_buy_coupon_seed && typeof getMallCatalog === 'function' && typeof purchaseMallProduct === 'function'
             && !shouldSkip(packKey)) {
-            const catalog = await getMallCatalog(1, 0);
+            const catalog = await getMallCatalog(QINGMEI_MALL_SLOT_TYPE, QINGMEI_MALL_SUB_SLOT_TYPE);
             const pack = catalog.goods.find((goods: any) => goods.id === config.couponGoodsId
                 && goods.price?.id === 1002 && goods.price?.count === 60
                 && goods.rewards?.some((item: any) => item.id === config.seedId && item.count === 12));
@@ -331,7 +335,7 @@ function createQingMeiActivityService(deps: any) {
             if (!switches().qingmei_auto_buy_coupon_seed || date !== getSystemDateKey()) return;
             ledger.markAttempt(packKey, date, 'submitted');
             try {
-                await purchaseMallProduct(config.couponGoodsId, 1, 1, {
+                await purchaseMallProduct(config.couponGoodsId, 1, QINGMEI_MALL_SLOT_TYPE, {
                     id: 1002,
                     count: 60,
                     rewards: [{ id: config.seedId, count: 12 }],

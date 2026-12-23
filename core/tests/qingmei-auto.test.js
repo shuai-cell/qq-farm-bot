@@ -105,11 +105,12 @@ function fixture(opts = {}) {
 test('点券购买独立开关、同日不重复，礼包变成钻石时跳过，仍接续酿造', async () => {
     const pack = { id: 10007, price: { id: 1004, count: 60 }, rewards: [{ id: 20017, count: 12 }], purchasable: true };
     const bought = [];
+    const catalogCalls = [];
     const ledger = new Map();
     const h = fixture({ round: 2, automation: { qingmei_auto_buy_coupon_seed: true }, deps: {
         getSystemDateKey: () => '2026-12-19',
         dailyActionLedger: () => ({ attempted: key => ledger.has(key), markAttempt: (key, date, status) => ledger.set(key, status) }),
-        getMallCatalog: async () => ({ goods: [pack] }),
+        getMallCatalog: async (...args) => { catalogCalls.push(args); return { goods: [pack] }; },
         purchaseMallProduct: async (...args) => bought.push(args),
     } });
     assert.equal((await h.run()).settled, true);
@@ -117,7 +118,8 @@ test('点券购买独立开关、同日不重复，礼包变成钻石时跳过�
     pack.price.id = 1002;
     assert.equal((await h.run()).purchased, true);
     assert.equal((await h.run()).purchased, false);
-    assert.deepEqual(bought, [[10007, 1, 1, { id: 1002, count: 60, rewards: [{ id: 20017, count: 12 }] }]]);
+    assert.deepEqual(catalogCalls, [[5, 1], [5, 1]]);
+    assert.deepEqual(bought, [[10007, 1, 5, { id: 1002, count: 60, rewards: [{ id: 20017, count: 12 }] }]]);
 });
 
 test('自动新批次默认 300，按未锁定果实合计判断，达到后全投，续酿不受限', async () => {
