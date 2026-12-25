@@ -192,10 +192,12 @@ pnpm build:core
 ### 通用协议解码
 
 ```bash
-pnpm -C core exec node ../tools/decode-latest-protocols.js "D:\path\to\captures"
+pnpm -C core exec -- tsx ../tools/decode-latest-protocols.js "D:\path\to\captures" --all --summary
+pnpm -C core exec -- tsx ../tools/decode-latest-protocols.js "D:\path\to\captures" --service=gamepb.solartermspb.SolarTermsV2Service GetSolarTermsV2 --summary
+pnpm -C core exec -- tsx ../tools/audit-capture-compatibility.js "D:\path\to\captures" --service=gamepb.solartermspb.SolarTermsV2Service
 ```
 
-脚本会读取目录中的 `.bin` WebSocket 帧，解码背包、物品使用、任务、赛季和活动操作等已选协议，同时输出无法匹配到类型的原始 protobuf 字段。
+先查摘要，再按完整服务名缩小范围；`--service` 不包含通知。解码器省略 `--summary` 会输出原始字段，仅在本地处理，勿粘贴完整日志。清单核对、按连接配对与实例见 [QQ 农场抓包解析 Skill](../.agents/skills/qq-farm-capture-protocol/SKILL.md)。
 
 ### 保活协议安全审计
 

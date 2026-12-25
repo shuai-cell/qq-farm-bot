@@ -29,7 +29,9 @@ message GetSolarTermsRequest {}
 
 message GetSolarTermsRedDotRequest {}
 
-message GetSolarTermsRedDotReply {}
+message GetSolarTermsRedDotReply {
+    bool has_red_dot = 1;
+}
 
 message GetSolarTermsReply {
     repeated SolarTermInfo terms = 1;
@@ -49,8 +51,14 @@ message ClaimSolarTermsReply {
 
 // Official SolarTermsV2Service (1.15.0.2_20261001).
 
-message GetSolarTermsV2Request {
+message GetSolarTermsV2Request {}
 
+// V2 红点字段据客户端生成定义；本次命中的两条响应均为空体。
+message GetSolarTermsV2RedDotRequest {}
+
+message GetSolarTermsV2RedDotReply {
+    bool entry_red_dot = 1;
+    bool album_red_dot = 2;
 }
 
 message GetSolarTermsV2Reply {

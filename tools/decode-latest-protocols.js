@@ -1,6 +1,6 @@
 /*
  * Decode selected websocket captures and retain unknown protobuf fields.
- * Usage: pnpm -C core exec tsx ../tools/decode-latest-protocols.js <capture-dir> [method] [--shape]
+ * Usage: pnpm -C core exec -- tsx ../tools/decode-latest-protocols.js <capture-dir> [method] [--all] [--service=<full-service>] [--summary|--shape]
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,10 +9,19 @@ const { createRequire } = require('node:module');
 const coreRequire = createRequire(path.resolve(__dirname, '../core/package.json'));
 const protobuf = coreRequire('protobufjs');
 const cryptoWasm = require('../core/src/utils/crypto-wasm.ts');
+const solarRpcTypes = require('./solar-rpc-types');
 
-const captureDir = path.resolve(process.argv[2] || 'C:/Users/liyp/Downloads/协议');
+if (!process.argv[2] || process.argv[2].startsWith('--')) throw new Error('Expected <capture-dir>');
+const captureDir = path.resolve(process.argv[2]);
 const options = process.argv.slice(3);
-const methodFilter = String(options.find(value => !value.startsWith('--')) || '');
+const methods = options.filter(value => !value.startsWith('--'));
+const filters = options.filter(value => /^--service=[\w.]+$/.test(value));
+const flags = options.filter(value => ['--summary', '--shape', '--all'].includes(value));
+if (methods.length > 1 || filters.length > 1 || methods.length + filters.length + flags.length !== options.length) {
+    throw new Error('Expected [method] [--all] [--service=<full-service>] [--summary|--shape]');
+}
+const methodFilter = methods[0] || '';
+const serviceFilter = filters[0]?.slice('--service='.length);
 const shapeOnly = options.includes('--shape');
 const includeAllMethods = options.includes('--all');
 const summaryOnly = options.includes('--summary');
@@ -22,6 +31,7 @@ const protoFiles = fs.readdirSync(protoDir)
     .map((name) => path.join(protoDir, name));
 
 const selected = new Set([
+    ...Object.keys(solarRpcTypes),
     'gamepb.userpb.UserService.Login',
     'gamepb.userpb.UserService.Heartbeat',
     'gamepb.friendpb.FriendService.SyncAll',
@@ -69,7 +79,7 @@ const selected = new Set([
 ]);
 
 function scalar(value) {
-    return typeof value === 'bigint' ? value.toString() : value;
+    return typeof value === 'bigint' || protobuf.util.Long?.isLong(value) ? value.toString() : value;
 }
 
 function printableText(buffer) {
@@ -190,7 +200,8 @@ function knownType(root, service, method, messageType) {
         'gamepb.illustratedpb.IllustratedService.ClearNewUnlockedFruitsV2': request ? 'gamepb.illustratedpb.ClearNewUnlockedFruitsV2Request' : 'gamepb.illustratedpb.ClearNewUnlockedFruitsV2Reply',
         'gamepb.activitypb.ActivityService.Operate': request ? null : 'gamepb.activitypb.ActivityOperateReply',
     };
-    const name = names[`${service}.${method}`];
+    const key = `${service}.${method}`;
+    const name = names[key] || solarRpcTypes[key]?.[messageType - 1];
     return name ? root.lookupType(name) : null;
 }
 
@@ -209,9 +220,12 @@ async function main() {
         }
         const meta = message.meta || {};
         const messageType = Number(meta.message_type);
+        if (serviceFilter && messageType !== 3 && meta.service_name !== serviceFilter) continue;
+        if (![1, 2, 3].includes(messageType)) continue;
         if (messageType === 3) {
             const event = eventType.decode(Buffer.from(message.body || []));
             const eventName = String(event.message_type || '');
+            if (serviceFilter && !eventName.startsWith(`${serviceFilter.slice(0, serviceFilter.lastIndexOf('.') + 1)}`)) continue;
             if (methodFilter && eventName !== methodFilter && !eventName.endsWith(`.${methodFilter}`)) continue;
             if (summaryOnly) {
                 console.log(JSON.stringify({ file: name, direction: 'NOTIFY', event: eventName }));
@@ -229,17 +243,18 @@ async function main() {
         }
         const service = String(meta.service_name || '');
         const method = String(meta.method_name || '');
-        if (!includeAllMethods && !selected.has(`${service}.${method}`)) continue;
+        if (!includeAllMethods && !serviceFilter && !selected.has(`${service}.${method}`)) continue;
         if (methodFilter && method !== methodFilter) continue;
 
-        if (summaryOnly) {
+        // Never dump a login body or parse a gateway error as a successful RPC.
+        if (summaryOnly || method === 'Login' || method === 'PlayerLogin' || Number(meta.error_code)) {
             console.log(JSON.stringify({
                 file: name,
                 direction: messageType === 1 ? 'SEND' : 'RECV',
                 service,
                 method,
+                clientSeq: scalar(meta.client_seq),
                 errorCode: scalar(meta.error_code),
-                errorMessage: String(meta.error_message || ''),
             }));
             continue;
         }
@@ -247,7 +262,7 @@ async function main() {
         let body = Buffer.from(message.body || []);
         if (messageType === 1 && body.length) body = await cryptoWasm.decryptBuffer(body);
         if (shapeOnly) {
-            console.log(JSON.stringify({ file: name, direction: messageType === 1 ? 'SEND' : 'RECV', service, method, shape: wireShape(body) }));
+            console.log(JSON.stringify({ file: name, direction: messageType === 1 ? 'SEND' : 'RECV', service, method, clientSeq: scalar(meta.client_seq), shape: wireShape(body) }));
             continue;
         }
         const type = knownType(root, service, method, messageType);

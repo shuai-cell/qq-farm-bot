@@ -1,6 +1,6 @@
 /*
  * Audits captured gateway messages against the local protobuf definitions.
- * Usage: pnpm -C core exec tsx ../tools/audit-capture-compatibility.js <capture-dir>
+ * Usage: pnpm -C core exec -- tsx ../tools/audit-capture-compatibility.js <capture-dir> [--service=<full-service>]
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -9,8 +9,10 @@ const { createRequire } = require('node:module');
 const coreRequire = createRequire(path.resolve(__dirname, '../core/package.json'));
 const protobuf = coreRequire('protobufjs');
 const cryptoWasm = require('../core/src/utils/crypto-wasm.ts');
+const solarRpcTypes = require('./solar-rpc-types');
 
-const captureDir = path.resolve(process.argv[2] || 'C:/Users/liyp/Downloads/protocol');
+if (!process.argv[2] || process.argv[2].startsWith('--')) throw new Error('Expected <capture-dir>');
+const captureDir = path.resolve(process.argv[2]);
 const protoDir = path.resolve(__dirname, '../core/src/proto');
 
 const rpcTypes = {
@@ -44,7 +46,7 @@ const rpcTypes = {
     'gamepb.activitypb.ActivityService.SetSplashed': ['gamepb.activitypb.SetSplashedRequest', 'gamepb.activitypb.SetSplashedReply'],
     'gamepb.activitypb.ActivityService.GetGroup': ['gamepb.activitypb.GetGroupRequest', 'gamepb.activitypb.GetGroupReply'],
     'gamepb.seasonpb.SeasonService.GetSeasonInfo': ['gamepb.seasonpb.GetSeasonInfoRequest', 'gamepb.seasonpb.GetSeasonInfoReply'],
-    'gamepb.solartermspb.SolarTermsService.GetSolarTermsRedDot': ['gamepb.solartermspb.GetSolarTermsRedDotRequest', 'gamepb.solartermspb.GetSolarTermsRedDotReply'],
+    ...solarRpcTypes,
     'gamepb.giftcode.GiftCodeService.RedeemGiftCode': ['gamepb.giftcode.RedeemGiftCodeRequest', 'gamepb.giftcode.RedeemGiftCodeReply'],
     'gamepb.emailpb.EmailService.GetEmailList': ['gamepb.emailpb.GetEmailListRequest', 'gamepb.emailpb.GetEmailListReply'],
     'gamepb.emailpb.EmailService.BatchClaimEmail': ['gamepb.emailpb.BatchClaimEmailRequest', null],
@@ -132,6 +134,9 @@ function auditMessage(type, buffer, location, issues) {
 }
 
 async function main() {
+    const option = process.argv[3];
+    if (process.argv.length > 4 || (option !== undefined && !/^--service=[\w.]+$/.test(option))) throw new Error('Expected --service=<full-service>');
+    const service = option?.slice('--service='.length);
     const root = new protobuf.Root();
     const protoFiles = fs.readdirSync(protoDir)
         .filter((name) => name.endsWith('.proto'))
@@ -142,6 +147,7 @@ async function main() {
     const eventType = root.lookupType('gatepb.EventMessage');
     const issues = new Set();
     const audited = new Set();
+    const packageName = service ? service.slice(0, service.lastIndexOf('.') + 1) : '';
     let frames = 0;
 
     for (const name of fs.readdirSync(captureDir).filter((item) => item.endsWith('.bin')).sort()) {
@@ -153,6 +159,25 @@ async function main() {
         }
         const meta = message.meta || {};
         const messageType = Number(meta.message_type);
+        if (service && messageType !== 3 && meta.service_name !== service) continue;
+        if (service && messageType === 3) {
+            let notify;
+            try { notify = eventType.decode(Buffer.from(message.body || [])); } catch { issues.add(`${name}: invalid EventMessage`); continue; }
+            if (!String(notify.message_type || '').startsWith(packageName)) continue;
+            try {
+                auditMessage(root.lookupType(String(notify.message_type)), Buffer.from(notify.body || []), String(notify.message_type), issues);
+            } catch (error) {
+                issues.add(`${name}: missing notify type ${notify.message_type}`);
+                continue;
+            }
+            audited.add(String(notify.message_type));
+            frames += 1;
+            continue;
+        }
+        if (Number(meta.error_code)) {
+            issues.add(`${name}: gateway error ${meta.error_code} for ${meta.service_name}.${meta.method_name}`);
+            continue;
+        }
         let body = Buffer.from(message.body || []);
         if (messageType === 1 && body.length) body = await cryptoWasm.decryptBuffer(body);
 
@@ -196,6 +221,7 @@ async function main() {
         frames += 1;
     }
 
+    if (service && !frames) issues.add(`No RPC frames audited for ${service}`);
     console.log(`Audited ${frames} protocol frames across ${audited.size} RPC/notify types.`);
     if (issues.size) {
         for (const issue of [...issues].sort()) console.error(issue);

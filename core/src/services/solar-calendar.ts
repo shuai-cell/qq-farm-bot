@@ -21,31 +21,34 @@ function eventDto(value: any, now: number) {
     const entry = config.events.find((v: any) => v.id === id);
     const startTime = toNum(value.open_start_time);
     const endTime = toNum(value.open_end_time);
-    const open = toNum(value.window_status) === 2 && now >= startTime && now <= endTime;
+    const open = toNum(value.window_status) === 2 && startTime > 0 && now >= startTime && now <= endTime;
     const options = entry?.answer ? entry.answer.split(';') : [];
     const answerIndex = entry?.answer_index;
+    const wrongOptions = (value.wrong_options || []).map(toNum);
+    const hasQuestion = !!entry?.question && options.length >= 2 && options.every(option => option.trim());
     let rules: string[] = [];
     try { rules = JSON.parse(entry?.help || '{}').tips?.txt?.map((text: string) => text.replace(/<br\s*(?:\/\s*)?>/gi, '\n').replace(/<[^>]+>/g, '')) || []; } catch { /* Missing official text stays empty. */ }
     return {
         id, name: entry?.name || `节令 ${id}`, description: entry?.description || '', startTime, endTime, status: toNum(value.window_status),
         directClaimed: !!value.direct_claimed, quizClaimed: !!value.quiz_claimed, quizWrongToday: !!value.quiz_wrong_today,
-        wrongOptions: (value.wrong_options || []).map(toNum),
+        wrongOptions,
         question: entry?.question || '', options, errorTips: entry?.error_tips || '', rules,
-        answerIndex: entry?.question && typeof answerIndex === 'number' && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length ? answerIndex : null,
+        answerIndex: hasQuestion && typeof answerIndex === 'number' && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < options.length ? answerIndex : null,
         rewards: rewards(value.rewards), questionRewards: rewards(value.question_rewards),
         canClaim: open && !value.direct_claimed,
-        canAnswer: open && !!entry?.question && !value.quiz_claimed && !value.quiz_wrong_today,
+        canAnswer: open && hasQuestion && !value.quiz_claimed && !value.quiz_wrong_today
+            && options.some((_, index) => !wrongOptions.includes(index)),
     };
 }
 async function getSolarCalendar() {
     const reply = await rpc('GetSolarTermsV2');
-    if (!Object.hasOwn(reply, 'server_time')) throw new Error('节令日历回包不完整');
+    if (!(toNum(reply.server_time) > 0)) throw new Error('节令日历回包不完整');
     const serverTime = toNum(reply.server_time);
     return {
         serverTime, defaultEventId: toNum(reply.default_event_id), events: (reply.events || []).map((v: any) => eventDto(v, serverTime)),
         seasons: (reply.seasons || []).map((v: any) => {
             const entry = config.seasons.find((c: any) => c.id === toNum(v.id));
-            return { id: toNum(v.id), name: entry?.name || '', year: entry?.year || '', description: entry?.description || '',
+            return { id: toNum(v.id), name: entry?.name || `季度 ${toNum(v.id)}`, year: entry?.year || '', description: entry?.description || '',
                 eventIds: (v.event_ids || []).map(toNum), litCount: toNum(v.lit_count), totalCount: toNum(v.total_count),
                 claimed: !!v.reward_claimed, canClaim: !!v.reward_claimable && !v.reward_claimed && !!v.rewards?.length, rewards: rewards(v.rewards) };
         }),

@@ -7,7 +7,7 @@ const types = {};
 for (const method of ['GetSolarTermsV2', 'ClaimSolarTermsV2', 'AnswerSolarTerms', 'ClaimSolarSeason']) {
     for (const suffix of ['Request', 'Reply']) types[method + suffix] = root.lookupType(`gamepb.solartermspb.${  method  }${suffix}`);
 }
-function harness() {
+function harness(snapshot) {
     const writes = [];
     const now = 1792252900;
     const event = { id: 401, window_status: 2, open_start_time: now - 100, open_end_time: now + 86400, rewards: [{ id: 1002, count: 200 }], question_rewards: [{ id: 1002, count: 100 }] };
@@ -23,7 +23,7 @@ function harness() {
         let reply;
         if (method === 'GetSolarTermsV2') {
             if (failRefresh && writes.length) throw new Error('offline');
-            reply = { server_time: now, default_event_id: 401, events: [event], seasons: [season] };
+            reply = snapshot || { server_time: now, default_event_id: 401, events: [event], seasons: [season] };
         } else {
             writes.push({ method, request });
             if (method === 'ClaimSolarTermsV2') { event.direct_claimed = true; reply = { updated_event: event, rewards: event.rewards }; }
@@ -136,4 +136,67 @@ test('calendar only claims configured, unclaimed season rewards', async () => {
     assert.equal((await h.service.operateSolarCalendar('season', { id: 4 })).rewards[0].count, 10);
     await assert.rejects(h.service.operateSolarCalendar('season', { id: 4 }));
     await assert.rejects(h.service.operateSolarCalendar('unknown', { id: 4 }));
+});
+
+test('solar mappings resolve and empty red dot replies preserve proto3 defaults', () => {
+    const rpcTypes = require('../../tools/solar-rpc-types');
+    for (const pair of Object.values(rpcTypes)) {
+        for (const name of pair) assert.ok(root.lookupType(name));
+    }
+    const legacy = root.lookupType(rpcTypes['gamepb.solartermspb.SolarTermsService.GetSolarTermsRedDot'][1]);
+    const v2 = root.lookupType(rpcTypes['gamepb.solartermspb.SolarTermsV2Service.GetSolarTermsV2RedDot'][1]);
+    assert.equal(legacy.decode(Buffer.from([8, 1])).has_red_dot, true);
+    assert.equal(v2.decode(Buffer.alloc(0)).entry_red_dot, false);
+    assert.equal(v2.decode(Buffer.from([8, 1])).entry_red_dot, true);
+    assert.equal(v2.decode(Buffer.from([16, 1])).album_red_dot, true);
+});
+
+test('V2 calendar keeps ungrouped winter terms and uses server windows and rewards', async () => {
+    // Reduced from the calendar shape at frames 152/153; no login or account data.
+    const events = [
+        [406, 1797868800, 1798473599, 26086],
+        [407, 1799078400, 1799683199, 21394],
+        [408, 1799942400, 1800374399, 20441],
+        [409, 1800374400, 1800979199, 21467],
+    ].map(([id, start, end, item]) => ({
+        id, open_start_time: start, open_end_time: end, window_status: id === 406 ? 2 : 1,
+        direct_claimed: id === 406, quiz_claimed: id === 406,
+        rewards: [{ id: item, count: 20 }], question_rewards: [{ id: item, count: 10 }],
+    }));
+    const season = { id: 4, event_ids: [304, 401, 402, 403, 404, 405], lit_count: 5, total_count: 6 };
+    const h = harness({ server_time: 1798217589, default_event_id: 406, events, seasons: [season] });
+    const calendar = await h.service.getSolarCalendar();
+    assert.equal(calendar.defaultEventId, 406);
+    assert.deepEqual(calendar.seasons[0].eventIds, season.event_ids);
+    assert.equal(calendar.seasons[0].litCount, 5);
+    assert.deepEqual(calendar.events.map(v => v.name), ['冬至', '小寒', '腊八', '大寒']);
+    assert.deepEqual(calendar.events.map(v => v.answerIndex), [0, 0, 0, 1]);
+    assert.equal(calendar.events[2].endTime, 1800374399);
+    for (const [i, item] of calendar.events.entries()) {
+        assert.equal(item.options.length, 4);
+        assert.match(item.description, /^农历/);
+        assert.equal(item.rewards[0].id, events[i].rewards[0].id);
+        assert.equal(item.questionRewards[0].count, 10);
+        assert.equal(item.canClaim, false);
+        assert.equal(item.canAnswer, false);
+    }
+    await assert.rejects(h.service.operateSolarCalendar('claim', { id: 406 }));
+    await assert.rejects(h.service.operateSolarCalendar('answer', { id: 407 }));
+    assert.equal(h.writes.length, 0);
+});
+
+test('answer eligibility follows server time, usable choices and independent quiz progress', async () => {
+    const h = harness();
+    h.event.id = 406;
+    h.event.direct_claimed = true;
+    const current = async () => (await h.service.getSolarCalendar()).events[0];
+    const term = await current();
+    assert.equal(term.canAnswer, true);
+    h.event.wrong_options = [0, 1, 2, 3];
+    assert.equal((await current()).canAnswer, false);
+    h.event.wrong_options = [];
+    h.event.open_start_time = 0;
+    assert.equal((await current()).canAnswer, false);
+    await assert.rejects(harness({ server_time: 0 }).service.getSolarCalendar(), /回包不完整/);
+    assert.equal(h.writes.length, 0);
 });

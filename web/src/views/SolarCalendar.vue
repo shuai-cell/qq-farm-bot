@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { useIntervalFn } from '@vueuse/core'
+import type { SolarTabKey } from '@/utils/solar-calendar'
+import { useDocumentVisibility, useIntervalFn } from '@vueuse/core'
 import { NButton } from 'naive-ui/es/button'
 import { NCard } from 'naive-ui/es/card'
 import { NModal } from 'naive-ui/es/modal'
@@ -9,6 +10,7 @@ import api, { getApiErrorMessage } from '@/api'
 import CommerceItemImage from '@/components/commerce/CommerceItemImage.vue'
 import { useAccountStore } from '@/stores/account'
 import { useToastStore } from '@/stores/toast'
+import { resolveSolarTab, solarTabs } from '@/utils/solar-calendar'
 
 const { currentAccountId, currentAccount } = storeToRefs(useAccountStore())
 const connected = computed(() => !!currentAccount.value?.running)
@@ -16,22 +18,35 @@ const toast = useToastStore()
 const data = ref<any>(null)
 const busy = ref(false)
 const error = ref('')
-const seasonId = ref(0)
+const seasonId = ref<SolarTabKey>(0)
 const questionId = ref(0)
 const answer = ref<number | null>(null)
 const receivedAt = ref(Date.now())
 const tick = ref(Date.now())
+const visibility = useDocumentVisibility()
+const visible = computed(() => visibility.value !== 'hidden')
 let sequence = 0
 let refreshedBoundary = 0
-useIntervalFn(() => tick.value = Date.now(), 1000)
-const now = computed(() => Number(data.value?.serverTime || 0) + (tick.value - receivedAt.value) / 1000)
-const season = computed(() => data.value?.seasons.find((v: any) => v.id === seasonId.value))
-const events = computed<any[]>(() => (data.value?.events || []).filter((v: any) => !season.value || season.value.eventIds.includes(v.id)))
-const question = computed(() => data.value?.events.find((v: any) => v.id === questionId.value))
+const { pause: pauseTick, resume: resumeTick } = useIntervalFn(() => tick.value = Date.now(), 1000, { immediate: false })
+const now = computed(() => Number(data.value?.serverTime || 0) + Math.floor((tick.value - receivedAt.value) / 1000))
+const seasons = computed<any[]>(() => data.value?.seasons || [])
+// 季度页签 + 仅在服务端返回未归属节令（如 406-409）时出现的“其他节令”页签
+const tabs = computed(() => solarTabs<any, any>(data.value?.events || [], seasons.value))
+const selectedTab = computed(() => tabs.value.find(tab => tab.key === seasonId.value))
+const season = computed(() => selectedTab.value?.season)
+const events = computed<any[]>(() => selectedTab.value?.events || [])
+// 尚未读取成功时允许低频重试；全部节令结束后停止轮询与时间边界静默刷新
+const hasLiveEvents = computed(() => {
+  if (!data.value)
+    return true
+  return (data.value.events || []).some((v: any) => v.status !== 3 && now.value <= v.endTime)
+})
+const question = computed(() => (data.value?.events || []).find((v: any) => v.id === questionId.value))
 const nextBoundary = computed(() => {
   const snapshotTime = Number(data.value?.serverTime || 0)
-  const times = (data.value?.events || []).flatMap((event: any) => [event.startTime, event.endTime + 1])
-  if (data.value?.events.some((event: any) => event.quizWrongToday))
+  const eventList: any[] = data.value?.events || []
+  const times = eventList.flatMap((event: any) => [event.startTime, event.endTime + 1])
+  if (eventList.some((event: any) => event.quizWrongToday))
     times.push((Math.floor((snapshotTime + 28800) / 86400) + 1) * 86400 - 28800)
   return Math.min(...times.filter((time: number) => time > snapshotTime))
 })
@@ -121,10 +136,10 @@ async function request(action = '', input: any = {}) {
     data.value = action ? result.calendar : result
     receivedAt.value = Date.now()
     tick.value = receivedAt.value
-    if (!data.value?.seasons.some((v: any) => v.id === seasonId.value)) {
-      const target = data.value?.events.find((v: any) => !v.directClaimed && v.endTime >= now.value)?.id || data.value?.defaultEventId
-      seasonId.value = data.value?.seasons.find((v: any) => v.eventIds.includes(target))?.id || data.value?.seasons.at(-1)?.id || 0
-    }
+    const eventList = data.value?.events || []
+    const preferred = eventList.find((v: any) => !v.directClaimed && v.endTime >= now.value)?.id
+    // 保留仍然有效的手工页签；否则优先打开 defaultEventId 所在分组（含“其他节令”）
+    seasonId.value = resolveSolarTab(tabs.value, seasonId.value, data.value?.defaultEventId, preferred)
   }
   catch (cause) {
     if (revision === sequence) {
@@ -141,9 +156,26 @@ async function request(action = '', input: any = {}) {
       busy.value = false
   }
 }
-watch([now, busy], () => {
+// 答题中不换快照；服务端仍会在提交前重新核验题目及资格。
+const canSync = computed(() => visible.value && connected.value && !!currentAccountId.value && !questionId.value && hasLiveEvents.value)
+const { pause: pausePoll, resume: resumePoll } = useIntervalFn(() => {
+  if (canSync.value)
+    void request()
+}, 60000, { immediate: false })
+watch(canSync, enabled => enabled ? resumePoll() : pausePoll(), { immediate: true })
+watch(visible, (active, previous) => {
+  if (!active) {
+    pauseTick()
+    return
+  }
+  tick.value = Date.now()
+  resumeTick()
+  if (previous === false && !questionId.value)
+    void request()
+}, { immediate: true })
+watch([now, busy, canSync], () => {
   const boundary = nextBoundary.value
-  if (connected.value && !busy.value && now.value >= boundary && refreshedBoundary !== boundary) {
+  if (canSync.value && !busy.value && now.value >= boundary && refreshedBoundary !== boundary) {
     refreshedBoundary = boundary
     void request()
   }
@@ -157,7 +189,8 @@ watch([currentAccountId, connected], () => {
   seasonId.value = 0
   error.value = ''
   refreshedBoundary = 0
-  void request()
+  if (visible.value)
+    void request()
 }, { immediate: true, flush: 'sync' })
 onUnmounted(() => sequence++)
 </script>
@@ -179,23 +212,27 @@ onUnmounted(() => sequence++)
       <strong>{{ !currentAccountId ? '请先选择账号' : '请先启动账号' }}</strong>
       <small>节令进度按当前账号读取</small>
     </div>
-    <div v-else-if="error || !data" class="solar-empty">
+    <div v-else-if="!data" class="solar-empty">
       <span :class="busy ? 'i-carbon-renew animate-spin' : 'i-carbon-calendar'" />
       <strong>{{ error || (busy ? '正在读取节令日历' : '暂未获取到节令日历') }}</strong>
     </div>
 
     <template v-if="data">
-      <nav class="season-tabs" aria-label="节令季度">
+      <!-- 静默刷新失败时保留已有日历，只提示更新失败，不清空当前页签与答题状态 -->
+      <p v-if="error" class="term-notice" role="alert">
+        <span class="i-carbon-warning" />更新失败：{{ error }}
+      </p>
+      <nav class="season-tabs" aria-label="节令分组">
         <button
-          v-for="entry in data.seasons"
-          :key="entry.id"
+          v-for="tab in tabs"
+          :key="tab.key"
           type="button"
-          :class="{ selected: seasonId === entry.id }"
-          :aria-current="seasonId === entry.id ? 'true' : undefined"
+          :class="{ selected: seasonId === tab.key }"
+          :aria-current="seasonId === tab.key ? 'true' : undefined"
           :disabled="busy"
-          @click="seasonId = entry.id"
+          @click="seasonId = tab.key"
         >
-          {{ entry.name }}<small>{{ entry.litCount }}/{{ entry.totalCount }}</small>
+          {{ tab.name }}<small>{{ tab.season ? `${tab.season.litCount}/${tab.season.totalCount}` : `${tab.events.length}项` }}</small>
         </button>
       </nav>
 
@@ -218,7 +255,7 @@ onUnmounted(() => sequence++)
         </div>
       </section>
 
-      <ol class="timeline" aria-label="节令列表">
+      <ol v-if="events.length" class="timeline" :aria-label="seasonId === 'other' ? '其他节令列表' : '节令列表'">
         <li v-for="event in events" :key="event.id" class="term" :class="`term--${phase(event)}`">
           <div class="leaf" aria-hidden="true">
             <span class="leaf__month">{{ leaf(event).month }}</span>
@@ -263,6 +300,9 @@ onUnmounted(() => sequence++)
           </div>
         </li>
       </ol>
+      <p v-else class="term-empty">
+        {{ tabs.length && seasonId === 'other' ? '暂无其他节令' : '本季度暂无节令记录' }}
+      </p>
     </template>
 
     <NModal v-if="question" :show="true" :mask-closable="!busy" :close-on-esc="!busy" @update:show="!busy && (questionId = 0)">
@@ -350,9 +390,9 @@ onUnmounted(() => sequence++)
 /* 季度页签 */
 .season-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin-top: 16px;
-  overflow-x: auto;
 }
 .season-tabs button {
   height: 34px;
@@ -433,6 +473,29 @@ onUnmounted(() => sequence++)
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+/* 空分组提示 */
+.term-empty {
+  margin: 18px 0 0;
+  padding: 24px 18px;
+  border: 1px dashed var(--ui-border-strong);
+  border-radius: var(--ui-radius-card);
+  color: var(--ui-muted);
+  font-size: 13px;
+  text-align: center;
+}
+.term-notice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--ui-warning);
+  background: var(--ui-warning-soft);
+  font-size: 13px;
+  line-height: 1.6;
 }
 
 /* 时间线 */
