@@ -27,6 +27,7 @@ const ITEMS = CROPS.flatMap(crop => [
 ]).concat([
     { id: 6011, name: '小兔子', type: 23, category: 'item' },
     { id: 6012, name: '发疯大葱', type: 23, category: 'item' },
+    { id: 1056, name: '祈愿券', type: 19, category: 'item' },
 ]);
 const imageRoot = path.join(__dirname, '../src/gameConfig/seed_images_named');
 const imageFor = id => `/game-config/seed_images_named/seed_images/${id}.png`;
@@ -84,6 +85,32 @@ test('screenshot crop, golden fruit, seed and rabbit IDs resolve official names,
         assert.ok(fs.existsSync(path.join(imageRoot, 'seed_images', `${expected.id}.png`)), `missing image ${expected.id}`);
     }
     assert.equal(config.getItemById(20533).name, '金魔方种子');
+});
+
+test('Snow Village share gift resolves mall reward 1056 to its official item and local icon', async () => {
+    await withMockedService('commerce', {
+        'utils/utils': { ...utilsFixture, getServerTimeSec: () => 1798190000 },
+        'services/mystery-shop': {},
+        'services/mall': {
+            getMallListBySlotType: async slotType => {
+                assert.equal(slotType, 1);
+                return { goods_list: [{
+                    goods_id: 1065,
+                    name: '雪乡分享有礼',
+                    is_available: true,
+                    price: null,
+                    reward_items: [{ id: 1056, count: 1 }],
+                    purchase_limit: { limit_type: 1, limit_count: 1, bought_count: 0 },
+                }] };
+            },
+        },
+    }, async commerce => {
+        const catalog = await commerce.getMallCatalog(1);
+        const gift = catalog.goods.find(item => item.id === 1065);
+        assert.ok(gift);
+        assert.equal(gift.name, '雪乡分享有礼');
+        assert.deepEqual(gift.rewards, [{ id: 1056, count: 1, name: '祈愿券', image: imageFor(1056), rarity: 5 }]);
+    });
 });
 
 test('ordinary seed and fruit mappings preserve single-land plants and separate golden plants', () => {
@@ -212,7 +239,17 @@ test('illustrated fixture resolves fruit names and images before remapping ordin
 });
 
 test('missing asset manifest covers added config rows with local PNGs and matching sha256', () => {
-    const manifest = JSON.parse(fs.readFileSync(path.join(imageRoot, 'missing-assets-manifest.json'), 'utf8'));
+    const manifests = ['missing-assets-manifest.json', 'snow-village-gift-2026-12-25-assets-manifest.json']
+        .map(file => JSON.parse(fs.readFileSync(path.join(imageRoot, file), 'utf8')));
+    const eventManifest = manifests[1];
+    const manifest = {
+        records: manifests.flatMap(entry => entry.records || []),
+        configuration: manifests[0].configuration,
+    };
+    assert.deepEqual(eventManifest.configuration.find(entry => entry.table === 'ItemInfo')?.addedIds, [1056]);
+    assert.equal(eventManifest.activityContext.id, 1065);
+    assert.equal(eventManifest.activityContext.name, '雪乡分享有礼');
+    assert.equal(eventManifest.activityContext.items, '1056:1');
     assert.ok(Array.isArray(manifest.records));
     assert.ok(Array.isArray(manifest.configuration));
     const fileKeys = new Set();

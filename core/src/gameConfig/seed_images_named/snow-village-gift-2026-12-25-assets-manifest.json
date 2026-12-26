@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-25T18:05:00.000Z",
+  "source": {
+    "package": "1112386029_3_bffb0f67eadd8a6c96f0570d5aaf6259",
+    "wasmModifiedAt": "2026-12-25T16:52:57.384Z",
+    "settingsFile": "src/settings.32f2b.json",
+    "settingsSha256": "69ac7a7f143cbc73ae6a3e546e0b15031d46415ece38f06969b6f4e1083e31ed",
+    "server": "https://cdn-resource.nqf.qq.com/release/",
+    "bundles": {
+      "mainscene": "c28a6",
+      "extraRes": "92307"
+    },
+    "manifestUrl": "https://cdn-resource.nqf.qq.com/release/remote/mainscene/config.c28a6.json"
+  },
+  "activityContext": {
+    "table": "Mall",
+    "id": 1065,
+    "name": "雪乡分享有礼",
+    "items": "1056:1",
+    "start_time": "2026-12-24 10:00:00",
+    "end_time": "2027-01-10 23:59:59",
+    "source": {
+      "bundle": "mainscene",
+      "bundleVersion": "c28a6",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/mainscene/import/72/7271f0d5-5860-47b6-b778-21a999544542.3b60c.json",
+      "sha256": "9de4748f98473f7639e67492e0721f7c8a3b75f37fd22f0f70900fe7e2448272",
+      "hashFormat": "decoded-json-file"
+    }
+  },
+  "configuration": [
+    {
+      "table": "ItemInfo",
+      "before": 1282,
+      "after": 1283,
+      "addedIds": [1056],
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/mainscene/import/d7/d70ed409-abde-4a1b-899e-1c90acb27896.09e30.json",
+      "sha256": "f0ec28b5e9507ce3aadb7ce90847e13483078e93752a0f1ee8a778809c1f0186",
+      "hashFormat": "decoded-json-file"
+    }
+  ],
+  "records": [
+    {
+      "kind": "ItemInfo",
+      "outputId": 1056,
+      "name": "祈愿券",
+      "file": "seed_images/1056.png",
+      "url": "https://cdn-resource.nqf.qq.com/release/remote/extraRes/native/24/24d2427e-f6b6-4d97-9689-6d1f112bc20e.596fa.png",
+      "sha256": "bfe48fc8c630be7092fd58e9cc3b519cde770989e6a1e3fc20ee41c198a1e31e",
+      "width": 100,
+      "height": 100,
+      "mapping": {
+        "mode": "icon",
+        "field": "icon_res",
+        "value": "gui/texture/icon/icon_skinLottery_ticket/spriteFrame",
+        "manifestPath": "gui/texture/icon/icon_skinLottery_ticket",
+        "bundleName": ""
+      },
+      "declaringBundle": "extraRes",
+      "declaringBundleVersion": "92307",
+      "ownerBundle": "extraRes",
+      "ownerBundleVersion": "92307",
+      "uuid": "24d2427e-f6b6-4d97-9689-6d1f112bc20e",
+      "hash": "596fa",
+      "redirectHops": []
+    }
+  ]
+}
