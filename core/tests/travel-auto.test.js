@@ -612,7 +612,50 @@ test('默认优先任何有效收到邀请，使用 received UUID/行程且不�
     const place = h.calls.find(call => call.name === 'place-item').value;
     assert.equal(place.companionUid, '100000002');
     assert.equal(place.inviteUuid, 'fixture-invite');
+    assert.deepEqual(Object.keys(place).sort(), ['companionUid', 'dogId', 'inviteUuid']);
     assert.ok(!h.logs.some(row => JSON.stringify(row).includes('fixture-invite')));
+});
+
+test('接邀时跳过食物采购、库存复查和玩具选择，换岗后也能空手同游', async () => {
+    const invites = { receivedAvailable: true, received: [receivedInvite('100000002')] };
+    const flags = { ...DEFAULT_FLAGS, travel_auto_claim_pass: false };
+    for (const foods of [[], [food(1, { owned: 0 })]]) {
+        resetTravelAutomationState();
+        const h = harness(baseState({ foods, toys: [], invites, dogs: [dog(90003)] }));
+        const result = await runTravelAutomation(flags, h.deps);
+        assert.equal(result.joined, true);
+        assert.deepEqual(h.names(), ['place-item']);
+        assert.deepEqual(h.calls[0].value, { dogId: '90003', companionUid: '100000002', inviteUuid: 'fixture-invite' });
+    }
+    resetTravelAutomationState();
+    const state = baseState({ foods: [], toys: [], invites, guardDogId: '90031',
+        dogs: [dog(90003, { speed: 200 }), dog(90031, { speed: 500, guarding: true, speedBonus: 5 })] });
+    const swap = {
+        'withdraw-guard': cur => ({ ...cur, guardDogId: '', dogs: cur.dogs.map(row => ({ ...row, guarding: false })) }),
+        'deploy-guard': (cur, { dogId }) => ({ ...cur, guardDogId: dogId, dogs: cur.dogs.map(row => ({ ...row, guarding: row.id === dogId })) }),
+    };
+    const h = harness(state, swap);
+    await runTravelAutomation(flags, h.deps);
+    assert.deepEqual(h.names(), ['withdraw-guard', 'deploy-guard', 'place-item']);
+    assert.deepEqual(h.calls.at(-1).value, { dogId: '90031', companionUid: '100000002', inviteUuid: 'fixture-invite' });
+
+    resetTravelAutomationState();
+    const late = harness({ ...state, invites: {}, foods: [food(1, { owned: 1 })] }, {
+        ...swap,
+        'withdraw-guard': cur => ({ ...swap['withdraw-guard'](cur), invites, foods: [] }),
+    });
+    await runTravelAutomation(flags, late.deps);
+    assert.deepEqual(late.names(), h.names());
+    assert.deepEqual(late.calls.at(-1).value, h.calls.at(-1).value);
+
+    resetTravelAutomationState();
+    const expired = harness({ ...state, foods: [food(1, { owned: 1 })] }, {
+        ...swap,
+        'withdraw-guard': cur => ({ ...swap['withdraw-guard'](cur), invites: {} }),
+    });
+    await runTravelAutomation(flags, expired.deps);
+    assert.deepEqual(expired.names(), ['withdraw-guard', 'deploy-guard']);
+    assert.equal(expired.calls.at(-1).value.dogId, '90031');
 });
 
 test('收到邀请读取失败、邀请码/行程序号缺失、UID 非法或行程已结束则回退单游', async () => {

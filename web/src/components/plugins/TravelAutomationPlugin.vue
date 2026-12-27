@@ -138,7 +138,7 @@ const tripLabel = computed(() => {
 })
 const guardHint = '当出游宠物正在农场看护时，优先安排另一只天工或高稀有度的空闲、休息宠物接替。换岗未确认则不派出原看护犬。'
 const rules = [
-  ['出行顺序', '先处理回信、归家结算和成长基金，再检查宠物、食物与同游邀请。已有旅程时不会重复出发。'],
+  ['出行顺序', '先处理回信、归家结算和成长基金，再检查宠物与同游邀请。接受邀请时只选宠物，自己发起行程时才准备食物和玩具。'],
   ['品质优先', '先使用最高品质的可出游宠物，仅当该品质全部冷却或不可出游时才降到下一品质；同品质再按策略轮换。高品质宠物优先搭配库存中的高品质食物与玩具。'],
   ['看护换岗', guardHint],
   ['同游协同', '出发前优先接受有效邀请，没有合适邀请再单游。指定名单按同系统优先账号、其他好友的顺序处理；名单限制仅在选择对应模式时生效。'],
@@ -283,7 +283,7 @@ async function confirmSync() {
             </div>
           </div>
           <div class="section">
-            <h3>行囊与采购</h3>
+            <h3>行囊与采购（仅自行出发）</h3>
             <div class="two">
               <TravelOption :model-value="draft.travel_auto_buy_food && draft.travel_auto_buy_allow_gold" :disabled="!canTravel" label="缺货自动买金币食物" hint="无可用库存时，核对金币余额及商品报价后仅买一份。" @update:model-value="value => { draft.travel_auto_buy_food = value; draft.travel_auto_buy_allow_gold = value }" />
               <TravelOption :model-value="false" disabled label="允许自动买钻石食物" hint="当前仅支持金币采购，不会扣除钻石或点券。" />

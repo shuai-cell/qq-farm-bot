@@ -870,31 +870,22 @@ function createTravelService(deps: any) {
         };
     }
 
-    /**
-     * 出发：食物 + 玩具（可不带）+ 狗。数量固定按 1 投入，服务端回包给出实际剩余。
-     *
-     * 玩具是可选行囊位：自动化在「玩具库存全为 0」时不带玩具出发，
-     * 所以这里允许 toyId 为空串 / 0 / null，空值时请求里直接省略 toy 子消息。
-     */
-    function normalizePlaceInput(input: any) {
+    /** 自己发起行程时需要食物，玩具可选。 */
+    function soloLuggage(input: any) {
         const foodId = str(input?.foodId) || DEFAULT_FOOD_ID;
         const rawToy = input?.toyId == null ? '' : str(input.toyId);
         const toyId = rawToy === '0' ? '' : rawToy;
-        const dogId = str(input?.dogId) || DEFAULT_DOG_ID;
         if (!foodById.has(foodId)) fail('食物不存在', 'TRAVEL_INPUT_INVALID');
         if (toyId && !toyById.has(toyId)) fail('玩具不存在', 'TRAVEL_INPUT_INVALID');
-        if (!dogById.has(dogId)) fail('宠物犬不存在', 'TRAVEL_INPUT_INVALID');
         return {
-            foodId,
-            toyId,
-            dogId,
-            foodCount: Math.max(1, num(input?.foodCount) || 1),
-            toyCount: toyId ? Math.max(1, num(input?.toyCount) || 1) : 0,
+            food: { id: foodId, count: Math.max(1, num(input?.foodCount) || 1) },
+            toy: toyId ? { id: toyId, count: Math.max(1, num(input?.toyCount) || 1) } : undefined,
         };
     }
 
     async function placeItem(input: any) {
-        const picking = normalizePlaceInput(input);
+        const dogId = str(input?.dogId) || DEFAULT_DOG_ID;
+        if (!dogById.has(dogId)) fail('宠物犬不存在', 'TRAVEL_INPUT_INVALID');
         // 守护中的狗不能出游：界面会先调 WithdrawDog 收回（DogService），
         // 这里不再额外读一次 DogInfo，避免每次出发多一发 RPC。
         // 同游出发时重新读取邀请，标识来自收到的记录，不信任客户端传入的槽位。
@@ -906,6 +897,8 @@ function createTravelService(deps: any) {
             fail('同游好友 uid 无效', 'TRAVEL_INPUT_INVALID');
         if (companionUid && !inviteUuid)
             fail('同游出发缺少定向邀请码', 'TRAVEL_INPUT_INVALID');
+        // 接受邀请沿用发起方的行程。即使旧客户端带了行囊，也省略 PlaceItem 的字段 1、2。
+        const luggage = companionUid ? {} : soloLuggage(input);
         return serializeMutation(async () => {
             requireActive();
             let tripSeq = '0';
@@ -918,10 +911,8 @@ function createTravelService(deps: any) {
                 tripSeq = matches[0].tripSeq;
             }
             const reply = await rpc('PlaceItem', 'TravelPlaceItemRequest', 'TravelPlaceItemReply', {
-                food: { id: picking.foodId, count: picking.foodCount },
-                // 没玩具就不发这个子消息：proto3 会省略 undefined，服务端按空行囊位处理。
-                toy: picking.toyId ? { id: picking.toyId, count: picking.toyCount } : undefined,
-                dog_id: picking.dogId,
+                ...luggage,
+                dog_id: dogId,
                 companion_uid: companionUid || 0,
                 trip_seq: tripSeq,
                 invite_uuid: companionUid ? inviteUuid : '',

@@ -4,7 +4,7 @@ import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } fr
 import { ChuanshuMapTab, ChuanshuMemoryTab, ChuanshuTripTab } from '@/components/activity/gameplays/chuanshu'
 import { useAccountStore } from '@/stores/account'
 import { useStatusStore } from '@/stores/status'
-import { useTravelStore } from '@/stores/travel'
+import { type TravelPlaceInput, useTravelStore } from '@/stores/travel'
 
 /**
  * 「个人 → 宠物旅行」面板：宠物旅行是长期玩法，故从活动页独立出来常驻。
@@ -66,7 +66,7 @@ const tabDetails = computed(() => {
   const rewardCount = data.collection.rewards.filter(reward => reward.state === 'claimable').length
   const inboxCount = (data.cardInbox?.gifts.length ?? 0) + (data.cardInbox?.requests?.length ?? 0)
   return {
-    trip: !running && data.settlePending ? '结算待领' : mail ? `${mail} 封信待领` : running ? '旅行中' : '准备行囊',
+    trip: !running && data.settlePending ? '结算待领' : mail ? `${mail} 封信待领` : running ? '旅行中' : companion.value ? '选择同游宠物' : '准备行囊',
     coop: data.redDots.invitation ? '有新邀请' : data.invites.companionCount ? `${data.invites.companionCount} 位同行` : '邀请好友',
     diary: data.redDots.diaries.length ? `${data.redDots.diaries.length} 篇未读` : `共 ${data.diaries.length} 篇`,
     map: `发现 ${data.cities.filter(city => city.discovered).length}/${data.cities.length}`,
@@ -177,7 +177,7 @@ watch([loading, pending], () => {
     void refresh()
 }, { deep: true })
 
-function place(input: { foodId: string, foodCount?: number, toyId: string, dogId: string, companionUid?: string, inviteCode?: string }) {
+function place(input: TravelPlaceInput) {
   const id = accountId()
   travelStore.place(id, input).then((result) => {
     if (result && accountId() === id)
@@ -188,7 +188,7 @@ function place(input: { foodId: string, foodCount?: number, toyId: string, dogId
  * 出发前还有狗在看家：先收回再出发。
  * 守护与旅行互斥，服务端会直接拒绝带着守护狗出发，所以顺序必须是 WithdrawDog → PlaceItem。
  */
-async function recallAndPlace(input: { foodId: string, foodCount?: number, toyId: string, dogId: string, companionUid?: string, inviteCode?: string }) {
+async function recallAndPlace(input: TravelPlaceInput) {
   const id = accountId()
   if (activity.value?.guardDogId === input.dogId) {
     // mutate 失败返回 null（并已弹失败 toast），收回没成功就别继续出发

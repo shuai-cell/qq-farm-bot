@@ -17,6 +17,18 @@ function compile(path) {
 
 const invite = compile('../src/utils/travel-invite-state.ts')
 
+test('接邀只提交宠物与邀请信息，邀请过期或刷新后失效时禁止出发', () => {
+  const companion = { uid: '123456', inviteCode: 'test-invite' }
+  const row = { ...companion, tripSeq: '92', state: 1, remainingSec: 20 }
+  const join = (received, elapsed = 0) => invite.invitedTravelInput('90011', companion, received, elapsed)
+  assert.deepEqual(join([row], 19), { dogId: '90011', companionUid: companion.uid, inviteCode: companion.inviteCode })
+  assert.equal(join([row], 20), null)
+  assert.equal(join([]), null)
+  assert.equal(invite.invitedTravelInput('', companion, [row], 0), null)
+  for (const patch of [{ state: 2 }, { tripSeq: '0' }, { inviteCode: 'changed' }, { uid: '234567' }])
+    assert.equal(join([{ ...row, ...patch }]), null)
+})
+
 test('好友列表不再把 state=6 当作已同行', () => {
   assert.equal(invite.travelFriendStateLabel(1), '可邀请')
   assert.equal(invite.travelFriendStateLabel(3), '旅行中')

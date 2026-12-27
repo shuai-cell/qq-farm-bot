@@ -292,7 +292,7 @@ test('旅行路由用到的每个方法在 provider 与 worker 都有实现', ()
 
 const coop = fixture.coop;
 
-test('同游出发：PlaceItem 带邀请人 uid 与邀请码，报文与抓包 68B 逐字节一致', async () => {
+test('同游出发：旧客户端传入食物和玩具时也只发送宠物与邀请字段', async () => {
     const types = await loadTypes();
     const { service, sent } = buildHarness(types, { PlaceItem: coop.replies.PlaceItem, ListReceivedInvites: coop.replies.ListReceivedInvites });
     const trip = await service.placeTravelItem(undefined, {
@@ -303,8 +303,32 @@ test('同游出发：PlaceItem 带邀请人 uid 与邀请码，报文与抓包 6
         inviteCode: '9c5cdb1e-3f0c-483b-8b7a-035e1e84c03b',
     });
     const call = sent.find(entry => entry.method === 'PlaceItem');
-    assert.equal(call.body.toString('hex'), coop.requests.PlaceItem, 'field 4/5/6 = 邀请人 uid / 1 / 邀请码');
+    const legacy = decode(types, 'PlaceItemRequest', hex(coop.requests.PlaceItem));
+    const { food, toy, ...invitedTrip } = legacy;
+    assert.ok(food && toy);
+    assert.deepEqual(decode(types, 'PlaceItemRequest', call.body), invitedTrip);
+    assert.equal(call.body.length, 50);
     assert.equal(trip.status, 1);
+});
+
+test('接受邀请仅需宠物和邀请信息，当前行程由实时邀请确定', async () => {
+    const types = await loadTypes();
+    const invite = { trip_seq: 92, uid: 1000000001, state: 1, duration_sec: 11376, elapsed_sec: 730,
+        invite_uuid: '00000000-0000-4000-8000-000000000001' };
+    const { service, sent } = buildHarness(types, {
+        ListReceivedInvites: pack(types.TravelListReceivedInvitesReply, { invites: [invite] }),
+        PlaceItem: pack(types.TravelPlaceItemReply, { data: { status: 4, trip: {
+            dog_states: [{ dog_id: 90011, state: 2 }], begin_time: 1796980000, end_time: 1796990642,
+        }, companions: [{ uid: invite.uid, flag: 2 }] } }),
+    });
+    const input = { dogId: '90011', companionUid: String(invite.uid), inviteUuid: invite.invite_uuid };
+    await assert.rejects(service.placeTravelItem(null, { ...input, dogId: '0' }), /宠物犬不存在/);
+    await service.placeTravelItem(null, input);
+    assert.deepEqual(sent.map(row => row.method), ['ListReceivedInvites', 'PlaceItem']);
+    assert.equal(sent[1].body.length, 50);
+    assert.deepEqual(decode(types, 'PlaceItemRequest', sent[1].body), {
+        dog_id: input.dogId, companion_uid: input.companionUid, trip_seq: '92', invite_uuid: input.inviteUuid,
+    });
 });
 
 test('同游出发缺少定向邀请码时直接拒绝，不发请求', async () => {

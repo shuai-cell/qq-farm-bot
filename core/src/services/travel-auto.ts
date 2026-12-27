@@ -500,16 +500,18 @@ async function startTrip(automation: any, deps: any, initialState: any, ctx: any
         skip('no-dog', resting ? `没有可出游的宠物犬（休息剩余 ${Math.ceil(resting.restRemainingSec / 60)} 分钟）` : '没有可出游或可安全换岗的宠物犬');
         return;
     }
-    let food = pickTravelFood(state, automation, dog);
-    if (!food) {
+    const food = join ? null : pickTravelFood(state, automation, dog);
+    if (!join && !food) {
         skip('no-food', '没有符合出游犬品质且可用的旅行食物，跳过出发');
         return;
     }
     const findDog = (id: string) => state.dogs?.find((row: any) => String(row.id) === String(id));
-    const stocked = () => state.foods?.find((row: any) => row.id === food.id && row.unlocked && number(row.owned) > 0);
-    const confirmedInvite = () => {
-        if (!join) return true;
+    const stocked = () => state.foods?.some((row: any) => row.id === food.id && row.unlocked && number(row.owned) > 0);
+    // 换岗期间可以改为接受新邀请。已选的邀请失效时停止，避免改成消耗行囊的单游。
+    const confirmDeparture = () => {
         const current = invite();
+        if (!join) join = current;
+        if (!join) return stocked();
         return current?.uid === join.uid && String(current?.inviteUuid || current?.inviteCode || '') === String(join.inviteUuid || join.inviteCode || '');
     };
     async function reread() {
@@ -521,19 +523,19 @@ async function startTrip(automation: any, deps: any, initialState: any, ctx: any
             return false;
         }
     }
-    if (number(food.owned) <= 0) {
+    if (food && number(food.owned) <= 0) {
         const bought = await run(`购买「${food.name || food.id}」`, 'buy-food', () => deps.buyTravelFood(food.shop.goodsId, 1));
         if (!bought) return;
         summary.bought++;
         if (!await reread() || !ready()) return;
-        if (!stocked()) {
+        join = invite();
+        if (!join && !stocked()) {
             summary.errors++;
             tlog('购买后旅行食物库存未确认，本轮停止', 'error', { action: 'buy-food' });
             return;
         }
-        food = stocked();
     }
-    if (!confirmedInvite()) return;
+    if (!confirmDeparture()) return;
     if (dog.guarding && replacement) {
         const currentDog = findDog(dog.id);
         if (String(state.guardDogId) !== dog.id || !currentDog?.guarding || !canTravel({ ...currentDog, guarding: false })
@@ -546,7 +548,7 @@ async function startTrip(automation: any, deps: any, initialState: any, ctx: any
         const withdrawn = await run('收回待出游宠物犬的守护', 'withdraw-guard', () => deps.withdrawTravelDog());
         if (!await reread()) return;
         if (!withdrawn || !ready() || !state.guardAvailable || state.guardDogId !== '' || !canTravel(findDog(dog.id))
-            || !canGuardForSwap(findDog(replacement.id), dog.id) || !stocked() || !confirmedInvite()) {
+            || !canGuardForSwap(findDog(replacement.id), dog.id) || !confirmDeparture()) {
             await restoreIfVacant();
             return;
         }
@@ -561,21 +563,23 @@ async function startTrip(automation: any, deps: any, initialState: any, ctx: any
         tlog(`已由「${replacement.name}」接替看护`, 'success', { action: 'deploy-guard' });
     }
     // 没有确认出发时不重复提交，也不撤下已经确认在岗的替补。
-    if (!ready() || !stocked() || !canTravel(findDog(dog.id)) || !confirmedInvite()) return;
-    // 准备/换岗期间收到新邀请时也优先加入，不把新邀请错过到下轮。
-    if (!join) join = invite();
+    if (!ready() || !canTravel(findDog(dog.id)) || !confirmDeparture()) return;
     if (!join && shouldWaitForFriend(automation, state, deps.getServerTimeSec())) return;
-    const toy = automation.travel_auto_take_toy === false ? null : pickTravelToy(state, dog);
-    const trip = await run(join ? '加入同游行程' : '自动出发', join ? 'join-trip' : 'place-item', () => deps.placeTravelItem({
-        foodId: food.id, foodCount: 1, toyId: toy?.id || '', toyCount: toy ? 1 : 0, dogId: dog.id,
-        ...(join ? { companionUid: join.uid, inviteUuid: join.inviteUuid || join.inviteCode } : {}),
-    }));
+    const toy = join || automation.travel_auto_take_toy === false ? null : pickTravelToy(state, dog);
+    const input = join
+        ? { dogId: dog.id, companionUid: join.uid, inviteUuid: join.inviteUuid || join.inviteCode }
+        : { dogId: dog.id, foodId: food.id, foodCount: 1, toyId: toy?.id || '', toyCount: toy ? 1 : 0 };
+    const trip = await run(join ? '加入同游行程' : '自动出发', join ? 'join-trip' : 'place-item', () => deps.placeTravelItem(input));
     if (!trip) return;
     summary.trip++;
     summary.joined = !!join;
     lastTravelDogId = String(dog.id);
-    tlog(`「${dog.name}」已${join ? '结伴' : '单独'}出发，携带「${food.name}」${toy ? `和「${toy.name}」` : ''}`,
-        'success', { action: join ? 'join-trip' : 'place-item', dogId: dog.id, foodId: food.id, toyId: toy?.id || '' });
+    if (join) {
+        tlog(`「${dog.name}」已结伴出发`, 'success', { action: 'join-trip', dogId: dog.id });
+    } else {
+        tlog(`「${dog.name}」已单独出发，携带「${food.name}」${toy ? `和「${toy.name}」` : ''}`,
+            'success', { action: 'place-item', dogId: dog.id, foodId: food.id, toyId: toy?.id || '' });
+    }
 }
 
 let lastIntervalMs = 0;

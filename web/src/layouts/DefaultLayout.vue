@@ -5,6 +5,7 @@ import { computed, nextTick, onUnmounted, provide, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import MobileBottomNav from '@/components/MobileBottomNav.vue'
 import PageHeader from '@/components/PageHeader.vue'
+import { useSnowShareReminder } from '@/components/plugins/useSnowShare'
 import Sidebar from '@/components/Sidebar.vue'
 import { SPACE_TRANSITION_STYLE, spaceTransition } from '@/components/space-transition'
 import SpaceTransition from '@/components/SpaceTransition.vue'
@@ -12,6 +13,7 @@ import { useAppStore } from '@/stores/app'
 import { createResizeObserverFrame, syncScrollbarWidth } from '@/utils/resize-observer'
 
 const appStore = useAppStore()
+useSnowShareReminder()
 const route = useRoute()
 const { sidebarOpen, activityDetailOpen } = storeToRefs(appStore)
 // 页头固定在滚动区之外；活动详情自带标题栏，打开时隐藏通用页头。

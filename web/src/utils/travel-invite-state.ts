@@ -1,3 +1,19 @@
+import type { TravelInviteDto, TravelPlaceInput } from '@/stores/travel'
+
+/** 选中好友后仍以最新邀请为准，失效时保留同游选择，避免误发单人行程。 */
+export function invitedTravelInput(
+  dogId: string,
+  companion: { uid: string, inviteCode: string },
+  received: TravelInviteDto[],
+  elapsedSec: number,
+): TravelPlaceInput | null {
+  const invite = received.find(row => row.uid === companion.uid && row.inviteCode === companion.inviteCode)
+  if (!dogId || !invite?.inviteCode || invite.state !== 1 || invite.remainingSec <= elapsedSec
+    || !/^[1-9]\d*$/.test(invite.tripSeq || invite.inviteId || ''))
+    return null
+  return { dogId, companionUid: invite.uid, inviteCode: invite.inviteCode }
+}
+
 /** ListSentInvites 好友条目状态位（实测）。 */
 export const FRIEND_STATE = {
   INVITABLE: 1,

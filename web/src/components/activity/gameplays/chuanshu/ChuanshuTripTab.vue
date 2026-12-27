@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { TravelActivityDto, TravelDogDto, TravelFoodDto, TravelInviteDto, TravelLetterLogDto } from '@/stores/travel'
+import type { TravelActivityDto, TravelDogDto, TravelFoodDto, TravelInviteDto, TravelLetterLogDto, TravelPlaceInput } from '@/stores/travel'
 import { computed, onUnmounted, ref, watch } from 'vue'
-import { FRIEND_STATE, travelFriendStateLabel, travelFriendUnavailableHint } from '@/utils/travel-invite-state'
+import { FRIEND_STATE, invitedTravelInput, travelFriendStateLabel, travelFriendUnavailableHint } from '@/utils/travel-invite-state'
 import { GRAY_FILTER, travelAsset } from './assets'
 
 const props = defineProps<{
@@ -18,9 +18,9 @@ const props = defineProps<{
   section?: 'main' | 'coop'
 }>()
 const emit = defineEmits<{
-  'place': [{ foodId: string, foodCount: number, toyId: string, dogId: string, companionUid?: string, inviteCode?: string }]
+  'place': [TravelPlaceInput]
   /** 先收回看家的狗再出发（守护与旅行互斥） */
-  'recall-place': [{ foodId: string, foodCount: number, toyId: string, dogId: string, companionUid?: string, inviteCode?: string }]
+  'recall-place': [TravelPlaceInput]
   'withdraw-dog': []
   'deploy-dog': [string]
   'claim-letter': []
@@ -158,7 +158,7 @@ const heroSubtitle = computed(() => {
     return `还需 ${durationText(restLeft(restingDog.value))} 恢复，结束后可再次出发`
   if (guardDog.value)
     return '守护中，先收回才能安排旅行'
-  return '选好食物和玩具就能出发'
+  return props.companion ? '选好宠物犬就能加入好友的行程' : '选好食物和宠物犬就能出发'
 })
 
 /** 用户手动选过玩具（含取消）后就不再自动覆盖，尊重用户「不带玩具」的选择。
@@ -510,42 +510,35 @@ function inviteFriend(uid: string) {
 /** 出发前还有看家的狗时，先问一句再收回（游戏里就是这个弹窗） */
 const recallAsk = ref(false)
 
-function placePayload() {
-  return {
-    foodId: foodId.value,
-    foodCount: foodCount.value,
-    toyId: toyId.value,
-    dogId: dogId.value,
-    companionUid: props.companion?.uid,
-    inviteCode: props.companion?.inviteCode,
-  }
-}
+const departure = computed<TravelPlaceInput | null>(() => {
+  if (!props.activity?.active || props.activity.guardAvailable === false || running.value || settlePending.value
+    || busy.value.place || busy.value.withdrawDog || busy.value.initial
+    || dogBlocked(dogs.value.find(row => row.id === dogId.value)).value)
+    return null
+  if (props.companion)
+    return invitedTravelInput(dogId.value, props.companion, received.value, tickSinceLoad.value)
 
-const canDepart = computed(() => {
-  const food = foods.value.find(row => row.id === foodId.value)
-  const toy = toys.value.find(row => row.id === toyId.value)
-  return props.activity?.active && props.activity.guardAvailable !== false && !running.value && !settlePending.value
-    && !busy.value.place && !busy.value.withdrawDog && !busy.value.initial
-    && food?.unlocked && food.owned >= foodCount.value && (!toyId.value || Number(toy?.count) > 0)
-    && !dogBlocked(dogs.value.find(row => row.id === dogId.value)).value
+  const food = selectedFood.value
+  if (!food?.unlocked || !(food.owned >= foodCount.value) || (toyId.value && !(Number(selectedToy.value?.count) > 0)))
+    return null
+  return { dogId: dogId.value, foodId: food.id, foodCount: foodCount.value, toyId: toyId.value }
 })
 
 function submitPlace() {
-  // 玩具是可选行囊位：没库存时允许不带玩具出发（与自动化的选法一致）
-  if (!canDepart.value)
+  if (!departure.value)
     return
   // 仅在选择了看家犬时询问收回，保留其他犬的守护岗位。
   if (guardDog.value?.id === dogId.value) {
     recallAsk.value = true
     return
   }
-  emit('place', placePayload())
+  emit('place', departure.value)
 }
 
 function confirmRecall() {
   recallAsk.value = false
-  if (canDepart.value && guardDog.value?.id === dogId.value)
-    emit('recall-place', placePayload())
+  if (departure.value && guardDog.value?.id === dogId.value)
+    emit('recall-place', departure.value)
 }
 
 function cancelRecall() {
@@ -726,8 +719,8 @@ function submitInvite() {
 
     <section v-if="section !== 'coop'" class="picker">
       <header class="picker__head">
-        <h3>准备出发</h3>
-        <span>食物决定去向，玩具影响事件</span>
+        <h3>{{ companion ? '选择同游宠物' : '准备出发' }}</h3>
+        <span>{{ companion ? '加入好友行程，无需携带食物和玩具' : '食物决定去向，玩具影响事件' }}</span>
       </header>
 
       <div v-if="companion" class="coop">
@@ -738,8 +731,8 @@ function submitInvite() {
         </button>
       </div>
 
-      <div class="picker__grid">
-      <div class="field">
+      <div class="picker__grid" :class="{ 'picker__grid--join': companion }">
+      <div v-if="!companion" class="field">
         <div class="field__head">
           <span class="field__title">食物<em>必选</em></span>
           <span class="field__hint">可带多份，时长按份数叠加</span>
@@ -808,7 +801,7 @@ function submitInvite() {
         </div>
       </div>
 
-      <div class="field">
+      <div v-if="!companion" class="field">
         <div class="field__head">
           <span class="field__title">玩具<em>可选</em></span>
           <span class="field__hint">只带 1 个，影响事件概率</span>
@@ -930,7 +923,11 @@ function submitInvite() {
 
       <div class="picker__foot">
         <div class="picker__summary">
-          <template v-if="selectedFood && selectedDogName !== '—'">
+          <template v-if="companion">
+            <em v-if="selectedDogName !== '—'" class="picker__chip">{{ selectedDogName }}</em>
+            <span v-else class="picker__summary-empty">请选择同游宠物</span>
+          </template>
+          <template v-else-if="selectedFood && selectedDogName !== '—'">
             <em class="picker__chip">{{ selectedFood.name }} ×{{ foodCount }}</em>
             <em v-if="selectedToy" class="picker__chip">{{ selectedToy.name }}</em>
             <em v-else class="picker__chip picker__chip--muted">不带玩具</em>
@@ -942,10 +939,10 @@ function submitInvite() {
         <button
           type="button"
           class="picker__go"
-          :disabled="!canDepart"
+          :disabled="!departure"
           @click="submitPlace"
         >
-          {{ running ? `${runningDogName}旅途中，等待归家` : settlePending ? '先领取游历结算' : busy.place ? '出发中…' : '出发旅行' }}
+          {{ running ? `${runningDogName}旅途中，等待归家` : settlePending ? '先领取游历结算' : busy.place ? '出发中…' : companion ? '加入同游' : '出发旅行' }}
         </button>
       </div>
     </section>
@@ -990,7 +987,7 @@ function submitInvite() {
                   :disabled="!activity?.active || busy.place || running || settlePending || row.state !== 1 || !row.inviteCode || row.inviteId === '0' || row.remainingSec <= tickSinceLoad"
                   @click="emit('join', { uid: String(row.uid), inviteCode: row.inviteCode, nickname: row.nickname || String(row.uid) })"
                 >
-                  {{ row.state === 2 ? '已接受' : row.remainingSec <= tickSinceLoad ? '已结束' : row.state !== 1 ? '暂不可用' : running ? '行程中' : '出发时同行' }}
+                  {{ row.state === 2 ? '已接受' : row.remainingSec <= tickSinceLoad ? '已结束' : row.state !== 1 ? '暂不可用' : running ? '行程中' : '选择同游宠物' }}
                 </button>
               </div>
             </li>
@@ -1802,6 +1799,9 @@ function submitInvite() {
   gap: 14px;
   align-items: start;
   margin-bottom: 12px;
+}
+.picker__grid--join {
+  grid-template-columns: minmax(0, 1fr);
 }
 .picker__grid .field {
   margin-bottom: 0;

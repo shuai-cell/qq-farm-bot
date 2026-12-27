@@ -3,24 +3,30 @@ import { NButton } from 'naive-ui/es/button'
 import { useMessage } from 'naive-ui'
 import { storeToRefs } from 'pinia'
 import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import api from '@/api'
 import GiftCodeRedeem from '@/components/GiftCodeRedeem.vue'
+import { useSnowShareStore } from '@/components/plugins/useSnowShare'
 import { useAccountStore } from '@/stores/account'
 import { QINGMEI_BEGIN_SEC, QINGMEI_END_SEC, qingMeiActive, qingMeiConfig } from '@/utils/qingmei-activity-window'
+import { snowActive, snowPeriod, snowStart } from '@/utils/snow-share'
 import { isTravelActivityActive, TRAVEL_ACTIVITY_BEGIN_SEC, TRAVEL_ACTIVITY_END_SEC } from '@/utils/travel-activity-window'
 
 const TravelAutomationPlugin = defineAsyncComponent(() => import('@/components/plugins/TravelAutomationPlugin.vue'))
+const SnowSharePlugin = defineAsyncComponent(() => import('@/components/plugins/SnowSharePlugin.vue'))
+const snow = useSnowShareStore()
+const route = useRoute()
+const router = useRouter()
 type PluginId = 'gift-code'
 const accountStore = useAccountStore()
 const { currentAccountId } = storeToRefs(accountStore)
 const selectedPlugin = ref<PluginId | null>(null)
 const message = useMessage()
-const archivedPlugins = ref<string[]>(JSON.parse(localStorage.getItem('plugin-center-archive') || '[]'))
+const { archivedPlugins } = storeToRefs(snow)
 const showArchive = ref(false)
-const pluginNames: Record<string, string> = { travel: '宠物游历', qingmei: '琼酿换万金', gift: '口令兑换' }
+const pluginNames: Record<string, string> = { travel: '宠物游历', qingmei: '琼酿换万金', gift: '口令兑换', 'snow-share': '雪乡分享有礼' }
 function uninstallPlugin(id: string) {
   if (!archivedPlugins.value.includes(id)) archivedPlugins.value.push(id)
-  localStorage.setItem('plugin-center-archive', JSON.stringify(archivedPlugins.value))
   if (id === 'travel') travelOpen.value = false
   if (id === 'qingmei') qingMeiOpen.value = false
   if (id === 'gift') selectedPlugin.value = null
@@ -28,7 +34,6 @@ function uninstallPlugin(id: string) {
 }
 function installPlugin(id: string) {
   archivedPlugins.value = archivedPlugins.value.filter(item => item !== id)
-  localStorage.setItem('plugin-center-archive', JSON.stringify(archivedPlugins.value))
   message.success('插件已重新安装。')
 }
 const accountLabel = computed(() => {
@@ -43,6 +48,25 @@ const travelEnabled = ref<boolean | null>(null)
 const clockOffset = ref(0)
 const clock = ref(Date.now())
 const nowSec = computed(() => Math.floor((clock.value + clockOffset.value) / 1000))
+const snowAvailable = computed(() => snowActive(nowSec.value * 1000))
+const snowOpen = computed(() => route.query.plugin === 'snow-share' && snowAvailable.value && !archivedPlugins.value.includes('snow-share'))
+const snowState = computed(() => {
+  if (!snowAvailable.value)
+    return nowSec.value * 1000 < snowStart ? '未开始' : '已结束'
+  return snow.settings.enabled ? `每日 ${snow.settings.start} – ${snow.settings.end}` : '提醒未开启'
+})
+watch(snowOpen, (open) => {
+  if (open) {
+    selectedPlugin.value = null
+    travelOpen.value = false
+    qingMeiOpen.value = false
+  }
+})
+function closeDetail() {
+  selectedPlugin.value = null
+  if (route.query.plugin === 'snow-share')
+    router.replace({ query: { ...route.query, plugin: undefined } })
+}
 const travelActive = computed(() => isTravelActivityActive(nowSec.value))
 const travelState = computed(() => {
   if (!travelActive.value)
@@ -100,7 +124,7 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
       <div class="center-header__title">
         <span class="center-header__mark"><span class="i-carbon-application" aria-hidden="true" /></span>
         <div><span class="overline">农场工具箱</span><h1>插件中心</h1></div>
-        <span v-if="!selectedPlugin" class="plugin-count">3 个插件</span>
+        <span v-if="!selectedPlugin && !snowOpen" class="plugin-count">{{ Object.keys(pluginNames).length }} 个插件</span>
       </div>
       <div class="account-chip" :class="{ 'is-running': accountRunning }" :title="accountLabel">
         <span class="account-chip__dot" aria-hidden="true" />
@@ -109,11 +133,31 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
       </div>
     </header>
 
-    <template v-if="!selectedPlugin">
+    <template v-if="!selectedPlugin && !snowOpen">
       <div class="directory-heading">
         <div><h2>为农场添一点便利</h2><p>按需打开工具，操作与结果随当前账号独立展示。</p></div><span class="directory-heading__label">全部插件</span>
       </div>
       <div class="plugin-grid">
+        <article v-if="!archivedPlugins.includes('snow-share')" class="plugin-card plugin-card--snow" :class="{ 'is-expired': !snowAvailable }">
+          <div class="plugin-card__top">
+            <span class="plugin-card__icon"><span class="i-carbon-snow" aria-hidden="true" /></span>
+            <span class="category-label">福利工具 · 游戏商城</span>
+          </div>
+          <div class="plugin-card__content">
+            <div class="plugin-card__title"><h3>雪乡分享有礼</h3><span class="new-badge">{{ snowState }}</span></div>
+            <p>每天提醒一次，手动打开 QQ 分享卡片，查看今日祈愿券是否可领。</p>
+          </div>
+          <div class="capability-list">
+            <span><span class="i-carbon-alarm" />按账号提醒</span><span><span class="i-carbon-link" />原卡片</span><span><span class="i-carbon-gift" />领取状态</span>
+          </div>
+          <footer class="plugin-card__footer">
+            <span>北京时间 {{ snowPeriod }}</span>
+            <NButton secondary size="small" @click="uninstallPlugin('snow-share')">卸载</NButton>
+            <NButton type="primary" :disabled="!snowAvailable" @click="router.push({ query: { ...route.query, plugin: 'snow-share' } })">
+              {{ snowAvailable ? '打开插件' : snowState }}
+            </NButton>
+          </footer>
+        </article>
         <article v-if="!archivedPlugins.includes('travel')" class="plugin-card plugin-card--travel" :class="{ 'is-expired': !travelActive }">
           <div class="plugin-card__top">
             <span class="plugin-card__icon"><span class="i-fa-solid-paw" aria-hidden="true" /></span>
@@ -192,13 +236,14 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
       </div>
     </template>
 
-    <nav v-if="selectedPlugin" class="detail-toolbar" aria-label="插件导航">
-      <NButton quaternary size="small" @click="selectedPlugin = null">
+    <nav v-if="selectedPlugin || snowOpen" class="detail-toolbar" aria-label="插件导航">
+      <NButton quaternary size="small" @click="closeDetail">
         <template #icon>
           <span class="i-carbon-arrow-left" />
         </template>插件列表
-      </NButton><span class="detail-toolbar__divider" /><span>口令兑换</span>
+      </NButton><span class="detail-toolbar__divider" /><span>{{ snowOpen ? '雪乡分享有礼' : '口令兑换' }}</span>
     </nav>
+    <SnowSharePlugin v-if="snowOpen" :key="snow.key" :now-sec="nowSec" />
     <TravelAutomationPlugin v-if="travelOpen" :now-sec="nowSec" @close="travelOpen = false" />
     <QingMeiAutomationPlugin v-if="qingMeiOpen" :now-sec="nowSec" :period="qingMeiPeriod" @close="qingMeiOpen = false" />
     <GiftCodeRedeem v-show="selectedPlugin === 'gift-code'" :active="selectedPlugin === 'gift-code'" />
@@ -337,6 +382,10 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
   border-radius: 20px;
   background: var(--ui-surface);
   box-shadow: var(--ui-shadow-sm);
+}
+.plugin-card--snow {
+  --card-accent: #3584b9;
+  --card-soft: color-mix(in srgb, var(--card-accent) 12%, var(--ui-surface));
 }
 .plugin-card--travel {
   --card-accent: #c47a32;

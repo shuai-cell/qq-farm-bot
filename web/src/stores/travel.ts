@@ -232,6 +232,10 @@ export interface TravelCityDto {
   position: { x: number, y: number }
 }
 
+export type TravelPlaceInput =
+  | { dogId: string, foodId: string, foodCount?: number, toyId?: string, companionUid?: never }
+  | { dogId: string, companionUid: string, inviteCode: string }
+
 export interface TravelInviteDto {
   sent?: boolean
   inviteId?: string
@@ -595,18 +599,7 @@ export const useTravelStore = defineStore('travel', () => {
     }, async () => {})
   }
 
-  function place(
-    accountId: string,
-    input: {
-      foodId: string
-      /** 食物份数：每份按 travelMinutes 叠加（2 份宠物香肠 = 8 小时） */
-      foodCount?: number
-      toyId?: string
-      dogId: string
-      companionUid?: string
-      inviteCode?: string
-    },
-  ) {
+  function place(accountId: string, input: TravelPlaceInput) {
     const id = String(accountId || '')
     return mutate('place', async () => {
       const response = await api.post('/api/activity-center/travel/place', input, {
@@ -614,8 +607,8 @@ export const useTravelStore = defineStore('travel', () => {
         skipErrorToast: true,
       } as any)
       const result = payload<TravelTripDto>(response)
-      const extra = input.foodCount && input.foodCount > 1 ? `（${input.foodCount} 份食物）` : ''
-      toast.success(input.companionUid ? `已与好友结伴出发${extra}` : `已出发，宠物开始旅行${extra}`)
+      const extra = 'foodCount' in input && input.foodCount && input.foodCount > 1 ? `（${input.foodCount} 份食物）` : ''
+      toast.success(input.companionUid ? '已与好友结伴出发' : `已出发，宠物开始旅行${extra}`)
       return result
     }, () => load(id, true))
   }
