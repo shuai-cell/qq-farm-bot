@@ -20,6 +20,7 @@ interface DataProviderOptions {
     startWorker: (account: any) => boolean | Promise<boolean>;
     stopWorker: (account: any) => void | Promise<void>;
     restartWorker: (account: any) => void | Promise<void>;
+    snowShareAutomation?: any;
 }
 
 function createDataProvider(options: DataProviderOptions) {
@@ -296,6 +297,15 @@ function createDataProvider(options: DataProviderOptions) {
         ),
         getMallCatalog: (accountRef: string, slotType: unknown, subSlotType: unknown) => (
             callWorkerApi(resolveAccountRefId(accountRef), 'getMallCatalog', slotType, subSlotType)
+        ),
+        getSnowShareState: (accountRef: string) => (
+            callWorkerApi(resolveAccountRefId(accountRef), 'getSnowShareState')
+        ),
+        getSnowShareAutomation: (accountRef: string) => options.snowShareAutomation.get(resolveAccountRefId(accountRef)),
+        saveSnowShareAutomation: (accountRef: string, input: any) => options.snowShareAutomation.save(resolveAccountRefId(accountRef), input),
+        runSnowShareAutomation: (accountRef: string) => options.snowShareAutomation.trigger(resolveAccountRefId(accountRef)),
+        claimSnowShareGift: (accountRef: string) => (
+            callWorkerApi(resolveAccountRefId(accountRef), 'claimSnowShareGift')
         ),
         purchaseMallProduct: (accountRef: string, goodsId: unknown, count: unknown, slotType: unknown, expectedPrice?: unknown) => (
             callWorkerApi(resolveAccountRefId(accountRef), 'purchaseMallProduct', goodsId, count, slotType, expectedPrice)

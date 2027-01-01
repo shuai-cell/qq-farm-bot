@@ -31,9 +31,9 @@ test('犬装扮通知、犬详情、查看新犬回执各自独立', () => {
 
 test('访问原因 5 独立于农场社交事件 f4 的 72 小时差值', () => {
     assert.equal(root.lookupEnum('gamepb.visitpb.EnterReason').values.ENTER_REASON_5, 5);
-    const event = type('plantpb.FarmSocialEvent').decode(protobuf.Writer.create().uint32(8).int64(6011)
+    const event = type('plantpb.FarmSocialEventInfo').decode(protobuf.Writer.create().uint32(8).int64(6011)
         .uint32(24).int64(1797091076).uint32(32).int64(1797350276).finish());
-    assert.equal(Number(event.field_4) - Number(event.timestamp), 259200);
+    assert.equal(Number(event.expire_at) - Number(event.put_time), 259200);
 });
 
 test('好友帮工按本次入口发送 f4，缺省仍为普通好友 2', async () => {
@@ -74,8 +74,8 @@ test('好友帮工按本次入口发送 f4，缺省仍为普通好友 2', async 
         assert.deepEqual([enter, farm], ['Enter', 'Farming']);
         assert.equal(types.VisitEnterRequest.decode(request).reason, reason ?? 2);
         const decoded = types.FarmingRequest.decode(action);
-        assert.equal(decoded.field_4, reason ?? 2);
-        assert.equal(decoded.field_3, 0);
-        assert.deepEqual(decoded.social_event_item_ids, []);
+        assert.equal(decoded.reason, reason ?? 2);
+        assert.equal(decoded.host_type, 0);
+        assert.deepEqual(decoded.clear_farm_social_item_ids, []);
     }
 });

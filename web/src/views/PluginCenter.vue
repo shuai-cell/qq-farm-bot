@@ -53,7 +53,7 @@ const snowOpen = computed(() => route.query.plugin === 'snow-share' && snowAvail
 const snowState = computed(() => {
   if (!snowAvailable.value)
     return nowSec.value * 1000 < snowStart ? '未开始' : '已结束'
-  return snow.settings.enabled ? `每日 ${snow.settings.start} – ${snow.settings.end}` : '提醒未开启'
+  return '按账号配置'
 })
 watch(snowOpen, (open) => {
   if (open) {
@@ -145,10 +145,10 @@ watch([currentAccountId, travelOpen, qingMeiOpen], async ([id, open, brewing], _
           </div>
           <div class="plugin-card__content">
             <div class="plugin-card__title"><h3>雪乡分享有礼</h3><span class="new-badge">{{ snowState }}</span></div>
-            <p>每天提醒一次，手动打开 QQ 分享卡片，查看今日祈愿券是否可领。</p>
+            <p>自动上报分享，指定 B 账号触发点击，确认商城资格后手动领取分享礼。</p>
           </div>
           <div class="capability-list">
-            <span><span class="i-carbon-alarm" />按账号提醒</span><span><span class="i-carbon-link" />原卡片</span><span><span class="i-carbon-gift" />领取状态</span>
+            <span><span class="i-carbon-alarm" />后台定时</span><span><span class="i-carbon-user-multiple" />指定 B 账号</span><span><span class="i-carbon-gift" />资格确认</span>
           </div>
           <footer class="plugin-card__footer">
             <span>北京时间 {{ snowPeriod }}</span>

@@ -223,13 +223,15 @@ test('qixi dew fallback requires both its captured history code and mutation 13'
     assert.deepEqual(buildLandDetail(mutationWithoutHistoryLand).interactionEffects, []);
 });
 
-test('own Farming request keeps the two explicit zero-valued scene fields', async () => {
+test('own Farming request keeps explicit zero-valued host_type and reason fields', async () => {
     await loadProto();
     const { encodeOwnFarmingRequest } = require('../dist/services/farm/api');
     const body = encodeOwnFarmingRequest([8, 15], 1234);
     const decoded = types.FarmingRequest.decode(body);
 
     assert.deepEqual(Array.from(decoded.land_ids, value => Number(value)), [8, 15]);
+    assert.equal(Number(decoded.host_type), 0);
+    assert.equal(Number(decoded.reason), 0);
     assert.equal(Number(decoded.host_gid), 1234);
     assert.deepEqual(Array.from(body.slice(-4)), [0x18, 0x00, 0x20, 0x00]);
 
@@ -254,7 +256,9 @@ test('farm-level social-item cleanup matches captured Farming bytes', async () =
     assert.equal(Buffer.from(farmLevelOnlyBody).toString('hex'), '109082b7e103180020002a028d27');
     const farmLevelOnly = types.FarmingRequest.decode(farmLevelOnlyBody);
     assert.deepEqual(farmLevelOnly.land_ids, []);
-    assert.deepEqual(Array.from(farmLevelOnly.social_event_item_ids, value => Number(value)), [5005]);
+    assert.equal(Number(farmLevelOnly.host_type), 0);
+    assert.equal(Number(farmLevelOnly.reason), 0);
+    assert.deepEqual(Array.from(farmLevelOnly.clear_farm_social_item_ids, value => Number(value)), [5005]);
 
     const singleBody = encodeOwnFarmingRequest([9], 1009631504, [5005]);
     assert.equal(Buffer.from(singleBody).toString('hex'), '0a0109109082b7e103180020002a028d27');
@@ -272,13 +276,13 @@ test('farm-level social-item cleanup matches captured Farming bytes', async () =
         '220a088d27120508cd08101e',
         'hex',
     ));
-    assert.equal(Number(farmingReply.social_event_rewards[0].item_id), 5005);
-    assert.equal(Number(farmingReply.social_event_rewards[0].reward.id), 1101);
-    assert.equal(Number(farmingReply.social_event_rewards[0].reward.count), 30);
+    assert.equal(Number(farmingReply.farm_rewards[0].source_item_id), 5005);
+    assert.equal(Number(farmingReply.farm_rewards[0].rewards[0].id), 1101);
+    assert.equal(Number(farmingReply.farm_rewards[0].rewards[0].count), 30);
 
     const clearedNotify = types.FarmSocialEventsNotify.decode(Buffer.from('109082b7e103', 'hex'));
     assert.equal(Number(clearedNotify.host_gid), 1009631504);
-    assert.deepEqual(clearedNotify.social_events, []);
+    assert.deepEqual(clearedNotify.farm_social_events, []);
 });
 
 test('cloud notify uses live interaction target while Farming keeps no extra event field', async () => {
@@ -302,5 +306,5 @@ test('cloud notify uses live interaction target while Farming keeps no extra eve
 
     const body = encodeOwnFarmingRequest([2], 1009631504);
     assert.equal(Buffer.from(body).toString('hex'), '0a0102109082b7e10318002000');
-    assert.deepEqual(types.FarmingRequest.decode(body).social_event_item_ids, []);
+    assert.deepEqual(types.FarmingRequest.decode(body).clear_farm_social_item_ids, []);
 });

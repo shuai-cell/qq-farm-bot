@@ -157,7 +157,9 @@ function getInteractionItemMetadata(itemId: string): { name: string; activityId:
 function getCleanableFarmSocialEventItemIds(eventsOrReply: any): number[] {
     const events: any[] = Array.isArray(eventsOrReply)
         ? eventsOrReply
-        : (Array.isArray(eventsOrReply?.social_events) ? eventsOrReply.social_events : []);
+        : (Array.isArray(eventsOrReply?.farm_social_events)
+            ? eventsOrReply.farm_social_events
+            : (Array.isArray(eventsOrReply?.social_events) ? eventsOrReply.social_events : []));
     return [...new Set(events
         .map((event: any) => normalizePositiveId(event?.item_id))
         .filter((itemId: string) => OWNER_CLEANABLE_FARM_SOCIAL_EVENT_ITEM_IDS.has(itemId))
@@ -167,7 +169,9 @@ function getCleanableFarmSocialEventItemIds(eventsOrReply: any): number[] {
 function buildFarmSocialEventDetails(eventsOrReply: any): any[] {
     const events: any[] = Array.isArray(eventsOrReply)
         ? eventsOrReply
-        : (Array.isArray(eventsOrReply?.social_events) ? eventsOrReply.social_events : []);
+        : (Array.isArray(eventsOrReply?.farm_social_events)
+            ? eventsOrReply.farm_social_events
+            : (Array.isArray(eventsOrReply?.social_events) ? eventsOrReply.social_events : []));
     return events.map((event: any) => {
         const itemId = normalizePositiveId(event?.item_id);
         if (!itemId) return null;
@@ -176,9 +180,15 @@ function buildFarmSocialEventDetails(eventsOrReply: any): any[] {
             itemId,
             itemName: metadata.name,
             activityId: metadata.activityId,
-            visitorGid: normalizePositiveId(event?.visitor_gid),
-            occurredAt: int64String(event?.timestamp),
-            field4: int64String(event?.field_4),
+            ownerGid: normalizePositiveId(event?.owner_id ?? event?.visitor_gid),
+            visitorGid: normalizePositiveId(event?.owner_id ?? event?.visitor_gid),
+            putTime: int64String(event?.put_time ?? event?.timestamp),
+            expireAt: int64String(event?.expire_at ?? event?.field_4),
+            phase: int64String(event?.phase),
+            stateAt: int64String(event?.state_at),
+            stateUntil: int64String(event?.state_until),
+            occurredAt: int64String(event?.put_time ?? event?.timestamp),
+            field4: int64String(event?.expire_at ?? event?.field_4),
             cleanable: OWNER_CLEANABLE_FARM_SOCIAL_EVENT_ITEM_IDS.has(itemId),
         };
     }).filter(Boolean);

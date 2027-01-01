@@ -490,7 +490,9 @@ export async function getFriendLandsDetail(friendGid: number, propagateErrors: b
             socialEvents = currentEvents.map((event: any) => {
                 const itemId = toNum(event?.item_id);
                 const item = getItemById(itemId);
-                return { itemId, itemName: String(item?.name || `道具${itemId}`), visitorGid: String(event?.visitor_gid || ''), occurredAt: String(event?.timestamp || ''), cleanable: false };
+                const ownerGid = String(event?.owner_id ?? event?.visitor_gid ?? '');
+                const putTime = String(event?.put_time ?? event?.timestamp ?? '');
+                return { itemId, itemName: String(item?.name || `道具${itemId}`), ownerGid, visitorGid: ownerGid, putTime, occurredAt: putTime, cleanable: false };
             }).filter((event: any) => event.itemId > 0);
         } catch (error: any) {
             logWarn('好友农场', `GID:${friendGid} 特殊道具状态查询失败: ${error?.message || '未知错误'}`, {
@@ -853,7 +855,7 @@ export async function visitFriend(
         const actions: string[] = [];
 
         if (autoFarmSocialItemsEnabled && autoFarmSocialItemStacks) {
-            // EnterReply 的本地 schema 尚无已确认的 social_events 字段；只信任目标农场推送或独立 AllLands 查询。
+            // EnterReply 不携带农场级事件；只信任目标农场推送或独立 AllLands 查询。
             let existingEvents: any[] | null = pushedFarmSocialEvents;
             if (!Array.isArray(existingEvents)) {
                 try {
@@ -874,7 +876,7 @@ export async function visitFriend(
                         if (result.status === 'placed') {
                             actions.push(`放置${result.itemName}`);
                             if (totalActions) totalActions.socialItems = (Number(totalActions.socialItems) || 0) + result.consumedCount;
-                            existingEvents.push({ item_id: itemId, visitor_gid: myGid });
+                            existingEvents.push({ item_id: itemId, owner_id: myGid });
                         } else if (result.status === 'already_present') {
                             log('好友', `${name}农场已有${result.itemName}，跳过自动放置`, {
                                 module: 'friend', event: '特殊道具跳过', result: 'skip', friendName: name, friendGid: gid, itemId,

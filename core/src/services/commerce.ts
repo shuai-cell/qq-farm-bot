@@ -119,6 +119,12 @@ function mallGoodsDto(goods: any, balances: Record<string, number>, slotType: nu
         isFree,
         limit,
         isLimited: !!limit,
+        share: goods?.share ? {
+            shareId: Math.max(0, toNum(goods.share.share_id)),
+            shareFreeCount: Math.max(0, toNum(goods.share.share_free_count)),
+            shareStatus: toNum(goods.share.share_status),
+            shareOnly: goods.share.share_only === true,
+        } : null,
         productType: toNum(goods?.product_type),
         purchaseStatus: availability.status,
         unavailableReason: availability.reason,

@@ -37,12 +37,18 @@ function getPendingGiftCount(reply: any): number {
 }
 
 function getFarmingSkillGiftCount(reply: any): number {
-    const results: any[] = Array.isArray(reply?.results) ? reply.results : [];
-    return results.reduce((total: number, result: any) => {
-        const reward: any = result?.reward;
-        return toNum(reward?.id) === DOG_SKILL_GIFT_ITEM_ID
-            ? total + Math.max(0, toNum(reward?.count))
-            : total;
+    const landOpDrops: any[] = Array.isArray(reply?.land_op_drops)
+        ? reply.land_op_drops
+        : (Array.isArray(reply?.results) ? reply.results : []);
+    return landOpDrops.reduce((total: number, drop: any) => {
+        const rewards: any[] = Array.isArray(drop?.rewards)
+            ? drop.rewards
+            : (drop?.reward ? [drop.reward] : []);
+        return total + rewards.reduce((rewardTotal: number, reward: any) => (
+            toNum(reward?.id) === DOG_SKILL_GIFT_ITEM_ID
+                ? rewardTotal + Math.max(0, toNum(reward?.count))
+                : rewardTotal
+        ), 0);
     }, 0);
 }
 

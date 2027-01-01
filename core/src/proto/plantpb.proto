@@ -41,6 +41,9 @@ message LandInfo {
         int64 plant_yield_bonus = 1;
         int64 planting_time_reduction = 2;
         int64 plant_exp_bonus = 3;
+        int64 plant_mutant_bonus = 4;
+        int64 bp_exp_bonus = 5;
+        int64 plant_mutant_exp_bonus = 6;
     }
 }
 
@@ -206,19 +209,55 @@ message AllLandsRequest {
     int64 host_gid = 1;      // 0或自己的GID=查看自己
 }
 
-// 农场级社交事件。实机已确认 5005=青蛙使坏瓶；它不绑定某一块土地。
-message FarmSocialEvent {
+// 农场级社交事件。客户端定义中 field 2 为事件归属者，field 3/4 为放置与过期时间。
+message FarmSocialEventInfo {
     int64 item_id = 1;
-    int64 visitor_gid = 2;
-    int64 timestamp = 3;
-    // 捕获中出现的未命名字段；样本值为 timestamp + 259200 秒，字段语义仍待确认。
-    int64 field_4 = 4;
+    int64 owner_id = 2;
+    int64 put_time = 3;
+    int64 expire_at = 4;
+    int64 phase = 5;
+    int64 state_at = 6;
+    int64 state_until = 7;
 }
 
 message AllLandsReply {
     repeated LandInfo lands = 1;
     repeated OperationLimit operation_limits = 2;
-    repeated FarmSocialEvent social_events = 3;
+    repeated FarmSocialEventInfo farm_social_events = 3;
+}
+
+// --- 按指定地块刷新状态 ---
+message RefreshLandsRequest {
+    int64 host_gid = 1;
+    repeated int64 land_ids = 2;
+    int32 host_type = 3;
+    int32 reason = 4;
+}
+
+message RefreshLandsReply {
+    repeated LandInfo lands = 1;
+}
+
+// --- 检查农场操作资格 ---
+message CheckCanOperateRequest {
+    int64 host_gid = 1;
+    int64 operation_id = 2;
+    int32 host_type = 3;
+}
+
+message CheckCanOperateReply {
+    bool can_operate = 1;
+    int64 can_steal_num = 2;
+}
+
+// --- 检查好友农场帮助资格 ---
+message CheckCanHelpRequest {
+    int64 host_gid = 1;
+}
+
+message CheckCanHelpReply {
+    bool can_help_plant = 1;
+    bool can_help_harvest = 2;
 }
 
 // --- 收获 ---
@@ -250,27 +289,48 @@ message WaterLandReply {
 message FarmingRequest {
     repeated int64 land_ids = 1;
     int64 host_gid = 2;
-    int32 field_3 = 3; // 场景字段，自家与普通好友抓包均显式编码为 0
-    int32 field_4 = 4; // 自家显式为 0，好友帮工与当次 Enter.reason 配对（1 / 2 / 5）
-    // 自家农场待清理的农场级社交道具 ID。青蛙存在时官方单点与一键务农均发送 5005。
-    repeated int64 social_event_item_ids = 5 [packed = true];
+    int32 host_type = 3;
+    int32 reason = 4;
+    // 农场级社交道具 ID。旧版抓包记录曾将它们称作 social_event_item_ids。
+    repeated int64 clear_farm_social_item_ids = 5 [packed = true];
 }
 
-message FarmingResult {
-    int64 land_id = 1;
-    corepb.Item reward = 2;
-}
-
-message FarmingSocialEventReward {
-    int64 item_id = 1;
-    corepb.Item reward = 2;
+message FarmReward {
+    int64 source_item_id = 1;
+    repeated corepb.Item rewards = 2;
 }
 
 message FarmingReply {
     repeated LandInfo land = 1;
     repeated OperationLimit operation_limits = 2;
-    repeated FarmingResult results = 3;
-    repeated FarmingSocialEventReward social_event_rewards = 4;
+    repeated LandOpDrop land_op_drops = 3;
+    repeated FarmReward farm_rewards = 4;
+}
+
+// 清理指定地块上的社交道具。
+message CleanSocialItemsRequest {
+    repeated int64 land_ids = 1;
+    repeated int64 item_ids = 2;
+}
+
+message LandSocialItemInfo {
+    int64 land_id = 1;
+    repeated corepb.Item items = 2;
+}
+
+message CleanSocialItemsReply {
+    repeated LandInfo land = 1;
+    repeated OperationLimit operation_limits = 2;
+    repeated LandOpDrop land_op_drops = 3;
+    repeated LandSocialItemInfo land_social_item_info = 4;
+}
+
+// 清理农场级社交事件。
+message CleanFarmSocialEventRequest {}
+
+message CleanFarmSocialEventReply {
+    repeated FarmSocialEventInfo cleared_events = 1;
+    repeated FarmReward farm_rewards = 2;
 }
 
 // --- 除草 (旧版兼容) ---
@@ -410,10 +470,12 @@ message PutSocialItemReply {
 message LandsNotify {
     repeated LandInfo lands = 1;   // 变化的土地列表
     int64 host_gid = 2;            // 农场主GID
+    int32 host_type = 3;
 }
 
-// 青蛙等农场级社交事件变化；清空事件时 social_events 为空。
+// 农场级社交事件变化；清空事件时 farm_social_events 为空。
 message FarmSocialEventsNotify {
-    repeated FarmSocialEvent social_events = 1;
+    repeated FarmSocialEventInfo farm_social_events = 1;
     int64 host_gid = 2;
+    int32 host_type = 3;
 }

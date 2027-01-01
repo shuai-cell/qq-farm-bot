@@ -5,14 +5,16 @@ import { NButton } from 'naive-ui/es/button'
 import { NSwitch } from 'naive-ui/es/switch'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAccountStore } from '@/stores/account'
-import { useCommerceStore } from '@/stores/commerce'
-import { snowActive, snowPeriod, snowRewardStatus, snowTime, validCard, validWindow } from '@/utils/snow-share'
+import { useSnowShareFlowStore } from '@/stores/snow-share-flow'
+import { snowActive, snowPeriod, snowTime, validCard, validWindow } from '@/utils/snow-share'
+import { canClaimSnowShare, snowShareClaimDisabledReason, snowShareStatusLabel } from '@/utils/snow-share-flow'
+import SnowShareAutomation from './SnowShareAutomation.vue'
 import { useSnowShareStore } from './useSnowShare'
 
 const props = defineProps<{ nowSec: number }>()
 const snow = useSnowShareStore()
 const account = useAccountStore()
-const commerce = useCommerceStore()
+const flow = useSnowShareFlowStore()
 const message = useMessage()
 const draft = ref({ ...snow.settings })
 const day = computed(() => snowTime(props.nowSec * 1000).day)
@@ -20,9 +22,9 @@ const running = computed(() => !!snow.key && account.currentAccount?.running ===
 const link = computed(() => validCard(draft.value.url) ? draft.value.url : '')
 const problem = computed(() => {
   if (!validWindow(draft.value))
-    return '请填写同一天内的时段，结束时间须晚于开始时间。'
+    return '请填写同一天内的时间段，结束时间必须晚于开始时间。'
   if (draft.value.url && !link.value)
-    return '请填写 QQ 原卡片的 HTTPS 分享链接，或留空。登录地址不能用于分享。'
+    return '请填写 QQ 原始卡片的 HTTPS 链接，不要填登录地址或服务器地址。'
   return ''
 })
 function save() {
@@ -31,46 +33,59 @@ function save() {
 }
 function refresh() {
   if (running.value && snowActive(props.nowSec * 1000) && !document.hidden)
-    commerce.fetchMall(account.currentAccountId, 1)
+    void flow.refresh(account.currentAccountId)
+}
+const canClaim = computed(() => running.value
+  && snowActive(props.nowSec * 1000)
+  && canClaimSnowShare(flow.state)
+  && !flow.loading
+  && !flow.claiming)
+const claimReason = computed(() => snowShareClaimDisabledReason(flow.state, running.value, snowActive(props.nowSec * 1000)))
+function claim() {
+  if (canClaim.value)
+    void flow.claim(account.currentAccountId)
 }
 onMounted(() => {
-  watch([running, day], () => {
-    commerce.reset()
+  watch([running, day, () => account.currentAccountId], () => {
+    flow.reset()
     refresh()
   }, { immediate: true })
 })
+const refreshTimer = setInterval(refresh, 15000)
+onBeforeUnmount(() => clearInterval(refreshTimer))
 useEventListener(document, 'visibilitychange', refresh)
-onBeforeUnmount(commerce.invalidateMallRequests)
+onBeforeUnmount(flow.reset)
 const status = computed(() => {
   if (!running.value)
-    return '账号未运行，启动后可查看领取状态'
-  if (commerce.mallLoading)
-    return '正在读取商城…'
-  if (commerce.error)
-    return commerce.error
-  return commerce.mall ? snowRewardStatus(commerce.mall.goods) : '暂未读取'
+    return '账号未运行，无法查询分享资格'
+  if (flow.loading)
+    return '正在查询分享资格…'
+  if (flow.error)
+    return flow.error
+  return snowShareStatusLabel(flow.state)
 })
 </script>
 
 <template>
   <p v-if="!snow.key" role="status">
-    请选择农场账号。
+    请先选择农场账号。
   </p>
   <div v-else class="snow-body">
+    <SnowShareAutomation />
     <section class="snow-panel">
       <div class="snow-row">
-        <h2>每日提醒</h2>
-        <NSwitch v-model:value="draft.enabled" aria-label="每日提醒" />
+        <h2>每日分享提醒（本机）</h2>
+        <NSwitch v-model:value="draft.enabled" aria-label="每日分享提醒" />
       </div>
-      <p>北京时间 · 当前账号在本浏览器的页面可见时，时段内提醒一次。</p>
+      <p>此开关仅控制页面可见时的每日提醒，不影响后台自动任务；也可自行在 QQ 中完成分享和点击。</p>
       <div class="times">
         <label>开始<input v-model="draft.start" type="time"></label>
         <label>结束<input v-model="draft.end" type="time"></label>
       </div>
-      <label>QQ 原卡片链接（选填）
+      <label>QQ 原始卡片链接（可选）
         <input v-model.trim="draft.url" type="url" autocomplete="off" spellcheck="false" placeholder="https://…" maxlength="4096">
       </label>
-      <p>链接随设置保存在本浏览器。只有聊天卡片时，请在 QQ 中手动打开。</p>
+      <p>链接只保存在本地；点击原始卡片按钮后，请在 QQ 中完成分享。</p>
       <p v-if="problem || snow.error" class="error" role="alert">
         {{ problem || snow.error }}
       </p>
@@ -79,17 +94,22 @@ const status = computed(() => {
           保存设置
         </NButton>
         <NButton v-if="link" tag="a" :href="link" target="_blank" rel="noopener noreferrer" secondary>
-          打开原卡片
+          打开原始卡片
         </NButton>
       </div>
     </section>
     <section class="snow-panel">
-      <h2>今日分享礼</h2>
-      <p>雪乡分享有礼 · 祈愿券 × 1</p>
-      <strong role="status" :class="{ error: !!commerce.error }">{{ status }}</strong>
+      <h2>领取分享礼</h2>
+      <p>雪乡分享礼 · 愿望券 × 1</p>
+      <strong role="status" :class="{ error: !!flow.error }">{{ status }}</strong>
+      <p v-if="flow.notice" class="notice" role="status">{{ flow.notice }}</p>
+      <p v-if="flow.state?.status === 'waiting_share'">分享条件尚未达成，可配置后台自动任务，或在 QQ 中分享并由其他账号点击。</p>
       <div class="snow-row">
-        <NButton :loading="commerce.mallLoading" :disabled="!running || commerce.mallLoading" @click="refresh">
-          刷新状态
+        <NButton :loading="flow.loading" :disabled="!running || !snowActive(props.nowSec * 1000) || flow.loading" @click="refresh">
+          刷新资格
+        </NButton>
+        <NButton type="primary" :loading="flow.claiming" :disabled="!canClaim" :title="claimReason" @click="claim">
+          领取分享礼
         </NButton>
         <RouterLink :to="{ name: 'game-mall' }">
           前往游戏商城 →
@@ -160,5 +180,8 @@ strong {
 }
 .error {
   color: var(--ui-danger, #c04e44);
+}
+.notice {
+  color: var(--ui-primary);
 }
 </style>

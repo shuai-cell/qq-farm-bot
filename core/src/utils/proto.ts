@@ -112,6 +112,19 @@ async function loadProto(): Promise<void> {
     // 农场
     types.AllLandsRequest = root.lookupType('gamepb.plantpb.AllLandsRequest');
     types.AllLandsReply = root.lookupType('gamepb.plantpb.AllLandsReply');
+    types.FarmSocialEventInfo = root.lookupType('gamepb.plantpb.FarmSocialEventInfo');
+    types.FarmReward = root.lookupType('gamepb.plantpb.FarmReward');
+    types.LandSocialItemInfo = root.lookupType('gamepb.plantpb.LandSocialItemInfo');
+    types.RefreshLandsRequest = root.lookupType('gamepb.plantpb.RefreshLandsRequest');
+    types.RefreshLandsReply = root.lookupType('gamepb.plantpb.RefreshLandsReply');
+    types.CheckCanOperateRequest = root.lookupType('gamepb.plantpb.CheckCanOperateRequest');
+    types.CheckCanOperateReply = root.lookupType('gamepb.plantpb.CheckCanOperateReply');
+    types.CheckCanHelpRequest = root.lookupType('gamepb.plantpb.CheckCanHelpRequest');
+    types.CheckCanHelpReply = root.lookupType('gamepb.plantpb.CheckCanHelpReply');
+    types.PlantCleanSocialItemsRequest = root.lookupType('gamepb.plantpb.CleanSocialItemsRequest');
+    types.PlantCleanSocialItemsReply = root.lookupType('gamepb.plantpb.CleanSocialItemsReply');
+    types.PlantCleanFarmSocialEventRequest = root.lookupType('gamepb.plantpb.CleanFarmSocialEventRequest');
+    types.PlantCleanFarmSocialEventReply = root.lookupType('gamepb.plantpb.CleanFarmSocialEventReply');
     types.HarvestRequest = root.lookupType('gamepb.plantpb.HarvestRequest');
     types.HarvestReply = root.lookupType('gamepb.plantpb.HarvestReply');
     types.WaterLandRequest = root.lookupType('gamepb.plantpb.WaterLandRequest');

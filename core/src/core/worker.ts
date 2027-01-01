@@ -21,6 +21,7 @@ const ranchAutomation = require('../services/ranch/automation');
 const { isRanchMarketEnabled, isRanchMarketCurrencyEnabled } = require('../config/ranch-automation');
 const { createScheduler, getSchedulerRegistrySnapshot } = require('../services/scheduler');
 const { checkDailyShareStatus, getShareDailyState } = require('../services/share');
+const { getSnowShareState, claimSnowShareGift } = require('../services/snow-share');
 const { refreshActivityWindows } = require('../services/activity-windows');
 const { resetSessionGains, recordOperation, initStatsWithPersistence, saveStats } = require('../services/stats');
 const { initStatusBar, setStatusPlatform, statusData } = require('../services/status');
@@ -1397,6 +1398,24 @@ async function handleApiCall(msg: any): Promise<void> {
                     break;
                 case 'getMallCatalog':
                     result = await require('../services/commerce').getMallCatalog(args[0], args[1]);
+                    break;
+                case 'getSnowShareState':
+                    result = args[0] === true ? await runWithRequestClass('background', getSnowShareState) : await getSnowShareState();
+                    break;
+                case 'getSnowShareIdentity':
+                    result = require('../services/snow-share-protocol').getSnowShareIdentity();
+                    break;
+                case 'inspectSnowShareLink':
+                    result = require('../services/snow-share-protocol').inspectSnowShareLink(args[0]);
+                    break;
+                case 'reportSnowShare':
+                    result = await runWithRequestClass('background', () => require('../services/snow-share-protocol').reportSnowShare(args[0], args[1]));
+                    break;
+                case 'reportSnowShareClick':
+                    result = await runWithRequestClass('background', () => require('../services/snow-share-protocol').reportSnowShareClick(args[0], args[1], args[2]));
+                    break;
+                case 'claimSnowShareGift':
+                    result = await claimSnowShareGift();
                     break;
                 case 'purchaseMallProduct':
                     result = await require('../services/commerce').purchaseMallProduct(args[0], args[1], args[2], args[3]);

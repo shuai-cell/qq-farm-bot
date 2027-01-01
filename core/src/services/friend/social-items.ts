@@ -22,6 +22,7 @@ const AUTO_FRIEND_FARM_SOCIAL_ITEM_IDS: Set<number> = new Set(
 function farmSocialEventsFromReply(reply: any): any[] | null {
     if (!reply || typeof reply !== 'object') return null;
     // proto3 repeated fields are omitted on the wire when empty; a successfully decoded reply means [].
+    if (Array.isArray(reply.farm_social_events)) return reply.farm_social_events;
     return Array.isArray(reply.social_events) ? reply.social_events : [];
 }
 
@@ -41,7 +42,7 @@ function isFarmSocialItemLimitReached(eventsInput: unknown, itemRule: any, visit
     const occupiedCount = events.filter((event: any) => {
         if (String(event?.item_id ?? event?.itemId ?? '').trim() !== itemId) return false;
         if (itemRule?.occupancyScope !== 'self-visitor' || !visitorGid) return true;
-        return String(event?.visitor_gid ?? event?.visitorGid ?? '').trim() === visitorGid;
+        return String(event?.owner_id ?? event?.ownerId ?? event?.visitor_gid ?? event?.visitorGid ?? '').trim() === visitorGid;
     }).length;
     return occupiedCount >= maxPerFarm;
 }

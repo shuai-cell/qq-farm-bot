@@ -77,9 +77,9 @@ async function farming(landIds: number[], socialEventItemIds: Array<number | str
 }
 
 /**
- * 自家单点/一键务农。官方抓包会显式编码两个值为 0 的场景字段；不能依赖 proto3 默认省略。
+ * 自家单点/一键务农。官方抓包会显式编码 host_type 与 reason 两个 0 值；不能依赖 proto3 默认省略。
  * 农场级特殊互动道具清理时以 packed int64 写入 field 5；该类请求无需携带土地 ID。
- * 好友帮助务农使用 field_4=2，由 friend/api.ts 单独编码。
+ * 好友帮助务农由 friend/api.ts 单独编码 reason。
  */
 function encodeOwnFarmingRequest(
     landIds: number[],
@@ -94,9 +94,9 @@ function encodeOwnFarmingRequest(
     return types.FarmingRequest.encode(types.FarmingRequest.create({
         land_ids: landIds,
         host_gid: toLong(hostGid),
-        field_3: 0,
-        field_4: 0,
-        social_event_item_ids: normalizedSocialEventItemIds.map((value: number) => toLong(value)),
+        host_type: 0,
+        reason: 0,
+        clear_farm_social_item_ids: normalizedSocialEventItemIds.map((value: number) => toLong(value)),
     })).finish();
 }
 

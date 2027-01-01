@@ -188,8 +188,8 @@ export async function helpFarming(friendGid: number, landIds: number[], stopWhen
     const body: Uint8Array = types.FarmingRequest.encode(types.FarmingRequest.create({
         land_ids: targetIds,
         host_gid: toLong(friendGid),
-        field_3: 0,
-        field_4: reason,
+        host_type: 0,
+        reason,
     })).finish();
 
     try {
@@ -197,12 +197,14 @@ export async function helpFarming(friendGid: number, landIds: number[], stopWhen
             expectedErrorCodes: [1001057],
         });
         const reply: any = types.FarmingReply.decode(replyBody);
-        const results: any[] = Array.isArray(reply.results) ? reply.results : [];
-        const confirmedLandIds: number[] = [...new Set(results.map((result: any) => toNum(result && result.land_id)).filter((id: number) => id > 0))];
+        const landOpDrops: any[] = Array.isArray(reply.land_op_drops)
+            ? reply.land_op_drops
+            : (Array.isArray(reply.results) ? reply.results : []);
+        const confirmedLandIds: number[] = [...new Set(landOpDrops.map((drop: any) => toNum(drop && drop.land_id)).filter((id: number) => id > 0))];
         const operationLimits: any[] = Array.isArray(reply.operation_limits) ? reply.operation_limits : [];
         const dogSkillGiftCount: number = getFarmingSkillGiftCount(reply);
         schedulerRef().updateOperationLimits(operationLimits);
-        if (stopWhenExpLimit && results.length > 0) {
+        if (stopWhenExpLimit && landOpDrops.length > 0) {
             await sleep(200);
             const afterExp: number = toNum((getUserState() || {}).exp);
             if (afterExp <= beforeExp) schedulerRef().autoDisableHelpByExpLimit();
@@ -217,8 +219,8 @@ export async function helpFarming(friendGid: number, landIds: number[], stopWhen
             });
         }
         return {
-            effect: results.length > 0 ? 'confirmed' : 'uncertain',
-            operationCount: results.length,
+            effect: landOpDrops.length > 0 ? 'confirmed' : 'uncertain',
+            operationCount: landOpDrops.length,
             landCount: confirmedLandIds.length,
             landIds: confirmedLandIds,
             operationLimits,

@@ -9,6 +9,10 @@ const { createDataProvider } = require('./data-provider');
 const { createReloginReminderService } = require('./relogin-reminder');
 const { createRuntimeState } = require('./runtime-state');
 const { createWorkerManager } = require('./worker-manager');
+const { createSnowShareAutomation } = require('./snow-share-automation');
+const { createScheduler } = require('../services/scheduler');
+const { readJsonFileStrict, writeJsonFileAtomic } = require('../services/json-db');
+const { getDataFile } = require('../config/runtime-paths');
 
 const { listHostedSessions, findAccountSession } = require('../session/ipc');
 
@@ -100,6 +104,23 @@ function createRuntimeEngine(options: RuntimeEngineOptions = {}) {
             if (onTravelUpdate) onTravelUpdate(accountId, reason);
         },
     });
+    const snowSharePath = getDataFile('snow-share-automation.json');
+    const snowShareAutomation = createSnowShareAutomation({
+        getAccounts: store.getAccounts,
+        callWorkerApi,
+        isOnline: (accountId: string) => {
+            const worker = workers[accountId];
+            return !!worker && !worker.stopping && !worker.terminalHandled && worker.status?.connection?.connected === true;
+        },
+        canUseOwner: (ownerId: string) => {
+            const user = require('../models/user-store').getUserById(ownerId);
+            return !!user && user.enabled !== false && user.role === 'admin';
+        },
+        read: () => readJsonFileStrict(snowSharePath, () => ({ version: 1, accounts: {} })),
+        write: (data: any) => writeJsonFileAtomic(snowSharePath, data),
+        scheduler: createScheduler('snow-share'),
+        log,
+    });
     const dataProvider = createDataProvider({
         workers,
         globalLogs: GLOBAL_LOGS,
@@ -118,6 +139,7 @@ function createRuntimeEngine(options: RuntimeEngineOptions = {}) {
         startWorker: startAccountWorker,
         stopWorker: stopAccountWorker,
         restartWorker,
+        snowShareAutomation,
     });
 
     runtimeEvents.on('log', (entry: any) => {
@@ -183,9 +205,12 @@ function createRuntimeEngine(options: RuntimeEngineOptions = {}) {
         } else if (shouldAutoStartAccounts) {
             startAllAccounts();
         }
+        try { snowShareAutomation.start(); }
+        catch { log('雪乡分享', '自动分享未启动：配置文件读取失败，未覆盖原有数据', { result: 'failed' }); }
     }
 
     function stopAllAccounts(): void {
+        snowShareAutomation.stop();
         for (const accountId of Object.keys(workers)) {
             stopWorker(accountId);
         }
@@ -199,7 +224,10 @@ function createRuntimeEngine(options: RuntimeEngineOptions = {}) {
         start,
         startAllAccounts,
         stopAllAccounts,
-        detachAllWorkers,
+        detachAllWorkers: (...args: any[]) => {
+            snowShareAutomation.stop();
+            return detachAllWorkers(...args);
+        },
         broadcastConfigToWorkers,
         broadcastGameConfigReload,
         startWorker,

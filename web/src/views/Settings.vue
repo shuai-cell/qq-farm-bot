@@ -11,6 +11,7 @@ import api, { getApiErrorMessage } from '@/api'
 import AccountModal from '@/components/AccountModal.vue'
 import ConfirmModal from '@/components/ConfirmModal.vue'
 import PageTabs from '@/components/PageTabs.vue'
+import SnowShareAutomation from '@/components/plugins/SnowShareAutomation.vue'
 import AutomationSettingsForm from '@/components/settings/AutomationSettingsForm.vue'
 import BagSeedPriorityItem from '@/components/settings/BagSeedPriorityItem.vue'
 import PushChannelsManager from '@/components/settings/PushChannelsManager.vue'
@@ -1862,6 +1863,13 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
+          <section v-if="!inRanch && userStore.isAdmin" class="space-y-3">
+            <h3 class="text-lg font-bold">
+              日常与活动
+            </h3>
+            <SnowShareAutomation />
+          </section>
+
           <AccountModal
             :show="showModal"
             :edit-data="editingAccount"
@@ -2175,6 +2183,7 @@ onBeforeUnmount(() => {
             :fertilizer-options="fertilizerOptions"
             @save="saveAutomationSettings"
           />
+          <SnowShareAutomation v-if="!inRanch" />
         </div>
 
         <!-- 系统设置 -->
