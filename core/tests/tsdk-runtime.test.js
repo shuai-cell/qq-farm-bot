@@ -15,10 +15,15 @@ const {
     resolveTsdkHostProfile,
 } = require('../dist/utils/tsdk-runtime');
 
+// Drift baseline for the currently pinned local QQ WASM package. This is a
+// deterministic synthetic-input vector, not an official live credential
+// comparison. Changing the TSDK package requires regenerating this vector.
 const EXPECTED_QQ_CREDENTIAL_BYTES = Buffer.from(
-    "344e0d774812caf143fabc83bfe2fef9f863b450d5ee978e5c7b50dfa10f02df7b677d833d874225f604cf60c63e08da1cfa3c1ab344bfe48666fdd7a8346b0b9cffcfd95ef200bcdcf7630452636e8ccafe81eb044f6c5f35878687870003f7c94abda5d3b8",
+    "344e0d774812caf143fabc83bfe2fef9f863b450d5ee978e5c7b50dfa10f02df7b677d833d074125b8f5a59f59de88ed99b53547c52e46e5779cf3f5c923b8fdbb47f05d51c5a5f794775e73e1989c014a72d6e80cfc4ea4c6c007b807b7b9842d10162dd3b8",
     "hex",
 );
+
+const FIXED_TSDK_NOW_MS = Date.parse('2026-11-09T02:00:00Z');
 
 test('TSDK selects the mini-program host profile by account platform', () => {
     assert.deepEqual(resolveTsdkHostProfile('qq'), {
@@ -50,16 +55,19 @@ test('bundled TSDK matches the audited official QQ build', () => {
     const wasmPath = path.join(__dirname, '..', 'src', 'utils', 'tsdk.wasm');
     const hash = crypto.createHash('sha256').update(fs.readFileSync(wasmPath)).digest('hex');
 
-    assert.equal(TSDK_VERSION, 'v3.9.0.1794737607');
+    assert.equal(TSDK_VERSION, 'v3.9.0.1798710294');
     assert.equal(hash, TSDK_SHA256);
 });
 
-test('QQ host inputs reproduce the complete audited credential byte vector', async () => {
+test('QQ host inputs reproduce the pinned local credential drift vector', async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'qq-farm-tsdk-test-'));
     const originalHttpsGet = https.get;
+    const originalDateNow = Date.now;
     let runtime;
     try {
-        // Initialization seeds server time synchronously; the delayed network refresh is irrelevant to this vector.
+        // The host callback seeds server time synchronously. Freeze the synthetic host clock so
+        // this package-specific drift vector remains reproducible if the WASM starts consuming it.
+        Date.now = () => FIXED_TSDK_NOW_MS;
         https.get = () => ({ on() { return this; } });
         runtime = new TsdkRuntime({
             accountId: 'credential-vector',
@@ -81,6 +89,7 @@ test('QQ host inputs reproduce the complete audited credential byte vector', asy
     } finally {
         runtime?.destroy();
         https.get = originalHttpsGet;
+        Date.now = originalDateNow;
         const resolvedRoot = path.resolve(tempRoot);
         const resolvedTemp = path.resolve(os.tmpdir());
         assert.ok(resolvedRoot.startsWith(`${resolvedTemp}${path.sep}`));
@@ -91,7 +100,7 @@ test('QQ host inputs reproduce the complete audited credential byte vector', asy
 
 test('WeChat loads its audited WASM and reports unsupported host calls without user data', async () => {
     const build = TSDK_BUILDS.wx;
-    assert.equal(build.version, 'v3.9.0.1794837963');
+    assert.equal(build.version, 'v3.9.0.1798375661');
     assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(__dirname, '../src/utils', build.file))).digest('hex'), build.sha256);
     const originalGet = https.get;
     const originalRequest = https.request;
